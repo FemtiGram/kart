@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { MCP_URL } from "@/lib/mcp";
 
 export const metadata: Metadata = {
   title: "Personvern",
@@ -59,6 +60,34 @@ export default function PersonvernPage() {
             feilsøking og sikkerhet. Disse loggene slettes automatisk etter
             kort tid og brukes ikke til å profilere besøkende.
           </p>
+
+          <h3 className="mt-6 text-subtitle">KI-assistenter (MCP-server)</h3>
+          <p className="mt-2 text-foreground/80 leading-relaxed">
+            Claude, ChatGPT og andre KI-assistenter kan bruke Datakart gjennom
+            MCP-serveren på{" "}
+            <span className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">
+              {MCP_URL}
+            </span>{" "}
+            (se <Link href="/ki" className="underline hover:text-foreground">Datakart i Claude og ChatGPT</Link>).
+            Når assistenten bruker et verktøy, mottar vi bare det verktøyet
+            trenger:
+          </p>
+          <ul className="mt-3 space-y-1 text-foreground/80 list-disc pl-6">
+            <li>
+              Koordinater eller en adresse, for å finne høyden over havet
+            </li>
+            <li>Et kommunenavn eller kommunenummer, for å finne kommunefakta</li>
+          </ul>
+          <p className="mt-3 text-foreground/80 leading-relaxed">
+            Vi får ikke samtalen din, kontoen din eller navnet ditt, og
+            forespørselen kommer fra assistentens servere, ikke fra din enhet.
+            Koordinater og adresser sendes videre til Kartverket og Geonorge for
+            å finne høyden. Kommunefakta hentes fra Datakarts egne filer.
+            Verktøyets innhold lagres ikke og skrives ikke til loggene; bare
+            Vercels vanlige forespørselslogg (se over) registrerer at serveren
+            ble brukt. Hva assistenten gjør med samtalen din, styres av
+            personvernerklæringen til den som leverer assistenten.
+          </p>
         </section>
 
         <section className="mt-10">
@@ -71,7 +100,10 @@ export default function PersonvernPage() {
           <ul className="mt-3 space-y-1 text-foreground/80 list-disc pl-6">
             <li>Vi har ingen brukerkontoer eller innlogging</li>
             <li>Vi lagrer ingen data om deg på våre servere</li>
-            <li>Vi selger eller deler ikke data med tredjeparter</li>
+            <li>
+              Vi selger ikke data, og deler bare det som trengs for å svare på
+              et søk eller oppslag (se Datakilder)
+            </li>
             <li>Vi bruker ingen sporings-pixler fra sosiale medier</li>
             <li>Vi bruker ingen tredjeparts annonsenettverk</li>
           </ul>
@@ -87,10 +119,14 @@ export default function PersonvernPage() {
           <p className="mt-2 text-foreground/80 leading-relaxed">
             All data som vises på Datakart kommer fra offentlig tilgjengelige
             kilder. Se <Link href="/kilder" className="underline hover:text-foreground">datakilder og lisenser</Link> for
-            full oversikt. Når nettleseren din henter kartfliser, værdata
-            eller adressesøk, sendes forespørsler direkte til disse
-            tjenestene. De kan logge forespørslene dine etter sine egne
-            retningslinjer.
+            full oversikt. Når nettleseren din henter kartfliser, eller høyden
+            for et punkt du klikker på, sendes forespørsler direkte til disse
+            tjenestene. Noen oppslag går via Datakarts server: adressesøk,
+            værdata, eiendomsgrenser, høyden i delte kartlenker og
+            MCP-serveren. Da sender serveren bare
+            søket eller punktet videre til Kartverket, Geonorge eller MET,
+            uten noe om deg. Tjenestene kan logge forespørslene etter sine
+            egne retningslinjer.
           </p>
         </section>
 
@@ -155,8 +191,40 @@ export default function PersonvernPage() {
           </p>
         </section>
 
+        <section className="mt-10" lang="en">
+          <h2
+            className="text-title"
+            style={{ color: "var(--kv-blue)" }}
+          >
+            In English: the MCP server
+          </h2>
+          <p className="mt-2 text-foreground/80 leading-relaxed">
+            Datakart&apos;s MCP server ({MCP_URL}) is public, read-only and
+            needs no account. When an AI assistant calls one of its tools, the
+            server receives only the tool arguments: coordinates or an address
+            (for height above sea level) or a municipality name or number (for
+            municipality facts). It does not receive your conversation or know
+            who you are. Coordinates and addresses are forwarded to Kartverket
+            and Geonorge, the Norwegian Mapping Authority&apos;s public APIs, to
+            look up the height; municipality facts come from Datakart&apos;s own
+            files. Tool arguments are not stored or logged. Vercel, our host,
+            keeps standard request logs (IP address, time, URL) for a short
+            time for debugging and security. Datakart sets no cookies, sells no
+            data and has no user accounts. Questions:{" "}
+            <a
+              href="https://github.com/FemtiGram/kart/issues/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-foreground"
+            >
+              open an issue on GitHub
+            </a>
+            .
+          </p>
+        </section>
+
         <p className="mt-12 pt-6 border-t text-xs text-muted-foreground">
-          Sist oppdatert: 13. april 2026
+          Sist oppdatert: 5. desember 2026
         </p>
       </div>
     </div>

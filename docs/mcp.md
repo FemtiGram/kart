@@ -6,7 +6,7 @@
 claude mcp add --transport http datakart https://www.datakart.no/api/mcp
 ```
 
-The /map FAQ names the URL so people can find it. Code: [src/app/api/mcp/route.ts](../src/app/api/mcp/route.ts).
+User-facing docs are on [/ki](https://www.datakart.no/ki) (`src/app/ki/page.tsx`), which is also the documentation URL in the Anthropic Connectors Directory listing; /personvern has the MCP privacy section. **Add every new tool to /ki, and update /personvern if a tool receives or forwards anything new.** The /map FAQ names the URL and links to /ki. Code: [src/app/api/mcp/route.ts](../src/app/api/mcp/route.ts).
 
 | Tool | Answers | Data at request time |
 |------|---------|----------------------|
