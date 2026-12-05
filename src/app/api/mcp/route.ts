@@ -40,7 +40,7 @@ const handler = createMcpHandler(
           adresse: z
             .string()
             .optional()
-            .describe("Norwegian street address, e.g. 'Kirkegata 1, Stavanger'. Used when lat/lon are not given."),
+            .describe("Norwegian street address, e.g. 'Strandkaien 2, Stavanger'. Used when lat/lon are not given."),
         }),
         outputSchema: z.object({
           moh: z.number().nullable().describe("Metres above sea level, null when Kartverket has no value (e.g. at sea)"),
