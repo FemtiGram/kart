@@ -13,6 +13,12 @@ Route: `/valg`
 | Stortingsvalg 2025/2021, Kommunestyrevalg 2023/2019 (detail view) | Valgdirektoratet, `valgresultat.no/api/{year}/{type}` | `scripts/fetch-valg.mjs` (prebuild) | `public/data/valg/{type}-{year}.json` + `index.json` |
 | Stortingsvalg 1945–2025 (timeline) | SSB table 08092 + SSB Klass 131 (kommune changes) | `scripts/fetch-valg-historikk.mjs` (manual) | `public/data/valg/historikk.json` |
 
+### "Andre" is a summary row, never the winner
+
+In the valgresultat.no files, `Andre` is not a party. It is the small parties and lists added together, and it also contains lists that have their own row: in Hamar's Kommunestyrevalg 2023, `Andre` is 37.1 % and includes By- og bygdelista's 31.1 %. `fetch-valg.mjs` stores the largest row as `vinner`, so `vinner` is `Andre` in Alta and Kautokeino (Stortingsvalg 2025 and 2021) and in 28 kommuner in Kommunestyrevalg 2023.
+
+The map, Stedsprofil and the MCP tool all go through `storstParti()` (`src/lib/storst-parti.ts`): the largest row that isn't `Andre`, plus the `Andre` row when it is larger. `valg-map.tsx` applies it once when an election file loads (`medStorstParti`), so the fill, legend, cards and comparison all agree. Lists and small parties without their own colour are gray and share one "Andre lister" row in the legend (29 in Kommunestyrevalg 2023). When `Andre` is larger than the winner, the detail sheet says it is the small parties together.
+
 valgresultat.no also has Stortingsvalg back to 2009 and Kommunestyrevalg back to 2011, but SSB 08092 covers all 21 Stortingsvalg since 1945 per kommune, so the timeline uses SSB. SSB has no comparable per-kommune history for Kommunestyrevalg (only 2007–2015), so the timeline is Stortingsvalg only.
 
 ---
@@ -30,7 +36,7 @@ Norway had 744 kommuner in 1945 and has 357 today. `fetch-valg-historikk.mjs`:
 
 **Checks per election (the script keeps the old file if any fails):** every region is mapped, the kommune sum equals the national total, all 357 kommuner have data.
 
-**Cross-check:** for 2021 and 2025 every party share matches the valgresultat.no files within ±0.05 percentage points. The only "winner" differences are Alta and Kautokeino (a local list counted as "Andre") and Modalen 2025 (an exact 43–43 tie between Sp and FrP).
+**Cross-check:** for 2021 and 2025 every party share matches the valgresultat.no files within ±0.05 percentage points. The only winner differences from the detail map are Modalen 2025 (an exact 43–43 tie between Sp and FrP) and Alta and Kautokeino, where Pasientfokus falls in `ANDRE` here. The timeline only has group totals, so it can't tell one big list from many small ones, and it keeps `ANDRE` as the winner when that group is largest: Alta 2021 and 2025, Kautokeino 2021 (Pasientfokus, gray in both views) and Kautokeino 2025 (small parties together 22.2 %, while the detail map shows Rødt 20.2 %). Excluding the group wouldn't be safe there: 21 of the timeline's 29 `ANDRE` wins are coastal Nordland and Troms in 1997–2005, where the group is most likely one party (Kystpartiet and Steinar Bastesen's list before it).
 
 Share of votes in kommuner that were later split (where "main successor" is an approximation): 13 % in 1945–1957, 5 % in 1969, about 2 % from the 1990s.
 
