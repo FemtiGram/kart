@@ -33,6 +33,29 @@ function parsePosition(pos) {
   return { lat: parseFloat(match[1]), lon: parseFloat(match[2]) };
 }
 
+// NOBIL sends some text HTML-escaped ("Hotell &amp; Resort", "Magnus&#039; gate"),
+// which the map would show literally.
+const ENTITIES = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+function cleanText(s) {
+  if (!s) return null;
+  const t = String(s)
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&(amp|quot|apos|lt|gt);/g, (_, e) => ENTITIES[e])
+    .trim();
+  return t || null;
+}
+
+// Operator and owner names are shown on the map card and in the /lading FAQ.
+// NOBIL renamed Oslo's operator to "Oslo Kommune (BYM – Bymiljøetaten / Oslo
+// Municipality)" in 2026: drop a trailing parenthesis and write "kommune" the
+// Norwegian way.
+function cleanOrgName(s) {
+  const t = cleanText(s);
+  if (!t) return null;
+  return t.replace(/\s*\([^()]*\)$/, "").replace(/ Kommune$/, " kommune") || t;
+}
+
 async function main() {
   if (!API_KEY) {
     console.warn("NOBIL_API_KEY not set — keeping existing stations.json");
@@ -81,16 +104,18 @@ async function main() {
 
       // Station attributes
       const st = s.attr.st;
+      const operator = cleanOrgName(csmd.Operator);
+      const owner = cleanOrgName(csmd.Owned_by);
 
       stations.push({
         id: csmd.International_id,
         lat: pos.lat,
         lon: pos.lon,
-        name: csmd.name || "Ladestasjon",
-        operator: csmd.Operator || null,
-        owner: csmd.Owned_by !== csmd.Operator ? csmd.Owned_by || null : null,
-        address: [csmd.Street, csmd.House_number].filter(Boolean).join(" ") || null,
-        city: csmd.City || null,
+        name: cleanText(csmd.name) || "Ladestasjon",
+        operator,
+        owner: owner !== operator ? owner : null,
+        address: cleanText([csmd.Street, csmd.House_number].filter(Boolean).join(" ")),
+        city: cleanText(csmd.City),
         zipcode: csmd.Zipcode || null,
         municipality: csmd.Municipality || null,
         municipalityId: csmd.Municipality_ID || null,

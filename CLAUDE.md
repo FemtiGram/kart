@@ -125,7 +125,7 @@ src/lib/
   valg-historikk.ts     — Server-only. Per-election summary of historikk.json (largest party nationally, top 3 by kommuner won, kommune count) for the crawlable table on /valg
 
 scripts/
-  fetch-stations.mjs    — Build-time: fetches ALL charging stations → public/data/stations.json
+  fetch-stations.mjs    — Build-time: fetches ALL charging stations → public/data/stations.json. Decodes the HTML entities NOBIL sends (`&amp;`, `&#039;`) and trims operator/owner names (trailing parenthesis dropped, "X Kommune" → "X kommune": Oslo is "Oslo Kommune (BYM – Bymiljøetaten / Oslo Municipality)" in NOBIL), since the map card and the /lading FAQ show them
   fetch-cabins.mjs      — Build-time: fetches ALL cabins → public/data/cabins.json
   fetch-production.mjs  — Build-time: fetches yearly oil/gas production from Sodir → public/data/production.json
   fetch-reservoirs.mjs  — Build-time: fetches reservoir polygons from NVE → public/data/reservoirs.json
