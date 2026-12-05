@@ -2,33 +2,32 @@
 // plain-language findings into one self-contained, offline HTML page in
 // Norwegian. No libraries, fonts or network: charts are plain HTML/CSS.
 //
-//   node scripts/render-report-html.mjs <data.json> [findings.json] > report.html
+//   node scripts/render-report-html.mjs <data.json> [findings.json] [idea.json] > report.html
+//
+// idea.json (search-demand.mjs idea) adds «Neste idé for Datakart»: what
+// people search for, the open datasets that could answer it, and one idea.
 //
 // Every string from Google (search terms, URLs) is escaped. Chart colours:
 // one brand blue for single-series bars; before/after is two steps of the
 // same blue (validated for colour-vision deficiency, light and dark).
 
 import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { esc, nb, pct1, monthNb, monthShort, pageName } from "./lib/report-format.mjs";
 
-const [dataPath, findingsPath] = process.argv.slice(2);
+const [dataPath, findingsPath, ideaPath] = process.argv.slice(2);
 if (!dataPath) {
-  console.error("Usage: node scripts/render-report-html.mjs <data.json> [findings.json]");
+  console.error("Usage: node scripts/render-report-html.mjs <data.json> [findings.json] [idea.json]");
   process.exit(2);
 }
 const d = JSON.parse(readFileSync(dataPath, "utf8"));
-let f = null;
-if (findingsPath && existsSync(findingsPath)) {
-  try { f = JSON.parse(readFileSync(findingsPath, "utf8")); } catch { f = null; }
-}
+const readOptional = (p) => {
+  if (!p || !existsSync(p)) return null;
+  try { return JSON.parse(readFileSync(p, "utf8")); } catch { return null; }
+};
+const f = readOptional(findingsPath);
+const idea = readOptional(ideaPath);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
-
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const nb = (v) => Math.round(v).toLocaleString("nb-NO");
-const pct1 = (v) => `${(v * 100).toFixed(1).replace(".", ",")} %`;
-const monthNb = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("nb-NO", { month: "long", year: "numeric", timeZone: "UTC" });
-const monthShort = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("nb-NO", { month: "short", timeZone: "UTC" }).replace(".", "");
 
 /** Signed % change chip. upIsGood decides the colour; arrow + text, never colour alone. */
 function delta(cur, prev, upIsGood = true) {
@@ -39,29 +38,6 @@ function delta(cur, prev, upIsGood = true) {
   return `<span class="chip ${good ? "good" : "bad"}">${ch > 0 ? "▲" : "▼"} ${ch > 0 ? "+" : "−"}${Math.abs(ch * 100).toFixed(0)} %</span>`;
 }
 
-const PAGE_NAMES = {
-  "/": "Forsiden", "/map": "Høydekart", "/valg": "Valgkart", "/eiendom": "Tomtegrenser", "/magasin": "Magasinkart",
-  "/energikart": "Energikart", "/energi": "Energi (temaside)", "/natur": "Natur (temaside)", "/samfunn": "Samfunn (temaside)",
-  "/bolig": "Boligpriser", "/kommune": "Alle kommuner", "/skoler": "Skoler og barnehager", "/vern": "Verneområder",
-  "/prisvekst": "Prisvekst", "/helse": "Helsetilbud", "/lonn": "Inntektskart", "/lading": "Ladestasjoner",
-  "/hytter": "Turisthytter", "/kostnader": "Kostnader", "/kilder": "Kilder", "/personvern": "Personvern",
-};
-// Proper kommune names (Bodø, not "bodo") from the profiles file, by slug.
-const KOMMUNE_NAMES = (() => {
-  try {
-    const p = JSON.parse(readFileSync(join(process.cwd(), "public/data/kommune-profiles.json"), "utf8"));
-    return new Map(Object.values(p.profiles).map((k) => [k.slug, k.name]));
-  } catch {
-    return new Map();
-  }
-})();
-function pageName(path) {
-  const clean = path.split("?")[0];
-  if (PAGE_NAMES[clean]) return PAGE_NAMES[clean];
-  const m = clean.match(/^\/kommune\/(\d{4}-.+)$/);
-  if (m) return `Kommune: ${KOMMUNE_NAMES.get(m[1]) ?? m[1].replace(/^\d{4}-/, "")}`;
-  return clean;
-}
 // Short label for the bar + explanation for the hover text.
 const CHANNELS = {
   "Organic Search": ["Søkemotorer", "Google, Bing og andre søkemotorer"],
@@ -169,6 +145,33 @@ const opp = `<section class="card">
     )
     .join("")}</div>
 </section>`;
+
+// Dataset links come from the catalogues (search-demand.mjs drops any URL
+// they did not return), but are still checked to be https before use.
+const safeUrl = (u) => (/^https:\/\//.test(u ?? "") ? u : null);
+const datasetItem = (x) => {
+  const url = safeUrl(x.url);
+  const name = url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : esc(x.title);
+  const meta = [x.source, x.source !== "SSB" ? x.publisher : null, x.perKommune ? "per kommune" : null, x.updated ? `oppdatert ${x.updated}` : null].filter(Boolean).join(" · ");
+  return `<li>${name}<span class="muted ds-meta">${esc(meta)}</span></li>`;
+};
+const ideaSection = idea
+  ? `<section class="card idea">
+  <p class="eyebrow">Neste idé for Datakart</p>
+  <h2>${esc(idea.forslag.tittel)}</h2>
+  <p class="lead">${esc(idea.forslag.hvorfor)}</p>
+  ${idea.forslag.forsteSteg ? `<p class="idea-step"><strong>Første steg:</strong> ${esc(idea.forslag.forsteSteg)}</p>` : ""}
+  ${idea.forslag.data.length ? `<h3>Åpne data som kan brukes</h3><ul class="datasets">${idea.forslag.data.map(datasetItem).join("")}</ul>` : ""}
+  ${idea.andreIdeer.length ? `<h3>Andre ideer</h3><ul class="items">${idea.andreIdeer.map((x) => `<li><p class="item-title">${esc(x.tittel)}</p><p>${esc(x.hvorfor)}</p></li>`).join("")}</ul>` : ""}
+  <details class="numbers"><summary>Vis søkene bak forslaget</summary>
+    ${idea.rising.length ? `<h3>Søk som vokser</h3><p class="muted">Ganger Datakart ble vist i Google for søket, mot måneden før.</p><div class="table-wrap"><table><thead><tr><th>Søk</th><th class="num">Vist</th><th class="num">Måneden før</th><th class="num">Plass</th></tr></thead><tbody>${idea.rising.map((r) => `<tr><td>${esc(r.query)}</td><td class="num">${nb(r.impressions)}</td><td class="num">${nb(r.prev)}</td><td class="num">${esc(Math.round(r.position))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${idea.farDown.length ? `<h3>Søk der Datakart havner langt nede</h3><p class="muted">Google viser siden, men bare på side 2 eller lenger ned.</p><div class="table-wrap"><table><thead><tr><th>Søk</th><th>Side</th><th class="num">Vist</th><th class="num">Plass</th></tr></thead><tbody>${idea.farDown.map((r) => `<tr><td>${esc(r.query)}</td><td>${esc(pageName(r.page))}</td><td class="num">${nb(r.impressions)}</td><td class="num">${esc(r.position)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${idea.newSuggestions?.length ? `<h3>Nye forslag i Googles søkefelt</h3><p class="muted">Forslag som ikke var der forrige måned.</p><p class="chips">${idea.newSuggestions.map((s) => `<span class="chip neutral">${esc(s)}</span>`).join(" ")}</p>` : ""}
+    <h3>Temaer som ble sjekket</h3><ul class="plain">${idea.topics.map((t) => `<li><strong>${esc(t.tema)}</strong> · ${t.datasets ? `${t.datasets} åpne datasett funnet` : "ingen åpne datasett funnet"}${t.sok.length ? ` · ${esc(t.sok.map((s) => `«${s}»`).join(", "))}` : ""}${t.mangler ? `<span class="muted ds-meta">${esc(t.mangler)}</span>` : ""}</li>`).join("")}</ul>
+  </details>
+  <p class="muted">Laget av Claude ut fra søkene over og datakatalogene til SSB, Geonorge og data.norge.no. Det er en idé å vurdere, ikke en fasit: Googles autoforslag viser hva folk skriver, men ikke hvor mange.</p>
+</section>`
+  : "";
 
 function dumbbell(t) {
   if (t.pending) return `<li class="track"><p class="track-label">${esc(t.label)}</p><p class="muted">Endret ${esc(t.changedOn)}, etter denne måneden. Første tall kommer i neste rapport.</p></li>`;
@@ -293,6 +296,14 @@ details.numbers { margin-top: 14px; } details.numbers summary { cursor: pointer;
 table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); } th { color: var(--muted); font-weight: 700; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
+.idea { border-left: 6px solid var(--brand); }
+.eyebrow { margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.idea h3, details.numbers h3 { font-size: 15px; margin: 18px 0 6px; color: var(--ink); }
+.idea-step { margin: 0; padding: 10px 14px; background: var(--track); border-radius: 10px; font-size: 15px; }
+.datasets, .plain { margin: 0; padding-left: 18px; } .datasets li, .plain li { margin-bottom: 6px; font-size: 15px; }
+.datasets a { color: var(--brand); font-weight: 700; }
+.ds-meta { display: block; margin: 0; font-size: 13px; }
+.chips { line-height: 2; }
 #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--card); font-size: 13px; padding: 6px 10px; border-radius: 8px; max-width: 280px; opacity: 0; transition: opacity .1s; z-index: 10; }
 footer { margin-top: 32px; color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) {
@@ -314,6 +325,7 @@ ${trend}
 ${pages}
 ${searches}
 ${opp}
+${ideaSection}
 ${tracked}
 ${quality}
 <footer>Tall fra Google Analytics og Google Search Console. Den tekniske rapporten med alle tall ligger ved siden av denne filen (samme navn, .md).</footer>

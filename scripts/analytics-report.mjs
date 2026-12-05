@@ -12,7 +12,7 @@
 //
 // Auth and settings: see scripts/lib/google-api.mjs.
 
-import { ga4, gsc, isoDate, pagePath, pageRegex, ConfigError } from "./lib/google-api.mjs";
+import { ga4, gsc, isoDate, monthRange, prevMonth, lastMonth, pagePath, pageRegex, ConfigError } from "./lib/google-api.mjs";
 
 // Changes to follow up month by month. `page` is a path, or a regex source
 // matched against the full URL; `query` (optional) is a regex source.
@@ -30,19 +30,7 @@ const arg = (name) => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 
-function monthRange(ym) {
-  const [y, m] = ym.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1));
-  const end = new Date(Date.UTC(y, m, 0));
-  return { startDate: isoDate(start), endDate: isoDate(end) };
-}
-const prevMonth = (ym) => {
-  const [y, m] = ym.split("-").map(Number);
-  return isoDate(new Date(Date.UTC(y, m - 2, 1))).slice(0, 7);
-};
-
-const now = new Date();
-const month = arg("month") ?? isoDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))).slice(0, 7);
+const month = arg("month") ?? lastMonth();
 const cur = monthRange(month);
 const prev = monthRange(prevMonth(month));
 const monthName = (ym) =>

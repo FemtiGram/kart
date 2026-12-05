@@ -20,6 +20,26 @@ export class ConfigError extends Error {}
 const b64url = (s) => Buffer.from(s).toString("base64url");
 const tokens = new Map();
 
+/**
+ * fetch with 3 attempts (10 s, then 30 s apart) on timeouts, network errors,
+ * 429 and 5xx. The monthly job often runs right after the Mac wakes, before
+ * the network is up — the Dec 2026 run died on a single timeout.
+ */
+async function fetchRetry(url, init, timeoutMs) {
+  const waits = [10_000, 30_000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      if ((res.status === 429 || res.status >= 500) && attempt < waits.length) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } catch (err) {
+      if (attempt >= waits.length) throw err;
+      console.error(`${new URL(url).host}: ${err.message} — retrying in ${waits[attempt] / 1000} s`);
+      await new Promise((r) => setTimeout(r, waits[attempt]));
+    }
+  }
+}
+
 async function accessToken(scope) {
   if (tokens.has(scope)) return tokens.get(scope);
   const keyPath = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
@@ -31,12 +51,11 @@ async function accessToken(scope) {
     JSON.stringify({ iss: key.client_email, scope, aud: key.token_uri, iat: now, exp: now + 3600 }),
   )}`;
   const signature = createSign("RSA-SHA256").update(unsigned).sign(key.private_key).toString("base64url");
-  const res = await fetch(key.token_uri, {
+  const res = await fetchRetry(key.token_uri, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${signature}` }),
-    signal: AbortSignal.timeout(15000),
-  });
+  }, 15000);
   const body = await res.json();
   if (!res.ok) throw new Error(`Token request failed: ${body.error_description ?? body.error ?? res.status}`);
   tokens.set(scope, body.access_token);
@@ -44,12 +63,11 @@ async function accessToken(scope) {
 }
 
 async function post(url, scope, payload) {
-  const res = await fetch(url, {
+  const res = await fetchRetry(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${await accessToken(scope)}`, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(30000),
-  });
+  }, 30000);
   const body = await res.json();
   if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}: ${body.error?.message ?? JSON.stringify(body)}`);
   return body;
@@ -57,6 +75,24 @@ async function post(url, scope, payload) {
 
 /** "2026-09-30" for a Date (UTC). */
 export const isoDate = (d) => d.toISOString().slice(0, 10);
+
+/** "2026-09" → { startDate: "2026-09-01", endDate: "2026-09-30" }. */
+export function monthRange(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return { startDate: isoDate(new Date(Date.UTC(y, m - 1, 1))), endDate: isoDate(new Date(Date.UTC(y, m, 0))) };
+}
+
+/** "2026-09" → "2026-08". */
+export const prevMonth = (ym) => {
+  const [y, m] = ym.split("-").map(Number);
+  return isoDate(new Date(Date.UTC(y, m - 2, 1))).slice(0, 7);
+};
+
+/** The calendar month before today, "YYYY-MM". */
+export const lastMonth = () => {
+  const now = new Date();
+  return isoDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))).slice(0, 7);
+};
 
 /**
  * GA4 runReport → plain rows. `range` is { startDate, endDate } in GA4 syntax
