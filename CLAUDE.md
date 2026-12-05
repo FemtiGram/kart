@@ -60,7 +60,7 @@ src/app/
     inflation/route.ts  — SSB KPI + KPI-JAE + Norges Bank rate + Eurostat HICP
     sok/route.ts        — Geonorge adresser proxy (free-text + punktsok), 1h edge cache + SWR
     eiendom/route.ts    — Kartverket åpent eiendoms-API proxy (parcel polygons at a point), 1h edge cache + SWR
-    mcp/route.ts        — Public read-only MCP server (mcp-handler 2, stateless Streamable HTTP, no auth) at https://www.datakart.no/api/mcp. One tool, `hoyde_over_havet` (lat/lon or a Norwegian address → moh., source, link to /map). Tool descriptions in English (read by models), answers in Norwegian. Named in the /map FAQ so people can add it to Claude/ChatGPT as a connector
+    mcp/route.ts        — Public read-only MCP server (mcp-handler 2, stateless Streamable HTTP, no auth) at https://www.datakart.no/api/mcp. Two tools: `hoyde_over_havet` (lat/lon or a Norwegian address → moh., source, link to /map) and `kommune_profil` (kommune name — Sami/Kven too — or kommunenummer → Stedsprofil key facts + link; ambiguous names like Herøy/Våler return the candidates, never a guess; reads kommune-profiles.json, which nft traces into the function). Tool descriptions in English (read by models), answers in Norwegian, errors as `isError` results. Named in the /map FAQ so people can add it to Claude/ChatGPT as a connector. Details and curl tests: docs/mcp.md
 
 src/components/
   navbar.tsx            — Shared nav with grouped dropdowns (Energi/Natur/Samfunn) + mobile sheet
@@ -88,7 +88,7 @@ src/components/
   home-kommune-search.tsx — Client component on landing hero: diacritic-aware autocomplete over all 357 kommuner, keyboard nav, routes directly to /kommune/[slug]. Data loaded at build time via server-component prop passing
   minimal-card.tsx      — Single shared card style for the home (categories + Mest populært strip) AND the category landing pages. Icon inline with the title, description full width. `compact` = tighter padding/type; `image` (StaticImageData) adds a picture strip + arrow — 16:10 on compact cards; full-size cards crop to 2:1 while they sit one per row (below md) so three stacked theme cards don't become a wall of pictures on phones. Hover = 2px lift + press, focus ring
   category-hero.tsx     — Reusable hero for /energi, /natur, /samfunn — back-to-home link + eyebrow + big title + ~80-word editorial intro
-  valg-map.tsx          — /valg map: party-colored choropleth, type/year selectors (st 2025/2021, ko 2023/2019), white-halo hover, compare sheet
+  valg-map.tsx          — /valg map: party-colored choropleth, type/year selectors (st 2025/2021, ko 2023/2019), white-halo hover, compare sheet. Winners go through `storstParti()` on load (never the "Andre" summary row); colourless lists share one "Andre lister" legend row — see docs/maps/valg.md
   valg-timeline.tsx     — /valg "Tidslinje": Stortingsvalg 1945–2025 from historikk.json, winner fill with opacity by winning share, CSS cross-fade (`.valg-timeline` in globals.css). Owns the kommune colours via the page's `geoStyle` (react-leaflet re-applies `style` on every parent render, so the styler must live there, not in direct setStyle calls). Hover/tap → kommune's top 3 in the panel
   eiendom-map.tsx       — /eiendom map: address search or zoom-gated map click → matrikkel parcel polygon + compact card/detail sheet. Area via src/lib/geodesic-area.ts (turf-style spherical, no projection). Owner data NOT in open API — links to Kartverket's Se eiendom
   eiendom-map-loader.tsx — Dynamic wrapper for eiendom-map (ssr: false)
@@ -106,14 +106,17 @@ src/lib/
   safe-fly.ts           — safeFlyTo / safeFlyToBounds: crash-proof wrappers around Leaflet's flyTo/flyToBounds (see "Shared map hooks")
   use-initial-position.ts — Reads ?lat=&lon=&z= on mount and fires a callback (deep linking from Stedsprofil to maps)
   kommune-profiles.ts   — Reads public/data/kommune-profiles.json, exports getProfileBySlug / getAllKommuner / getTotals. Module-level cache is **mtime-invalidated** — re-stats the file on each load and reloads when the JSON's mtime changes, so rebuilding profiles via `build-kommune-profiles.mjs` in a running dev server is picked up automatically.
-  kommune-slug.ts       — Pure function that mirrors the build-time slugify logic (knr-name) for client-side URL construction
+  kommune-slug.ts       — Pure function that mirrors the build-time slugify logic (knr-name) for client-side URL construction, plus `normalizeKommuneNavn()` (lowercase + Norwegian/Sami diacritics) shared by the /kommune search, the landing-page search and the MCP lookup
+  kommune-fakta.ts      — Server-only. `finnKommune()` (knr / exact name or any part of a bilingual name / name + fylke / substring; returns all candidates for shared names) and the Stedsprofil facts + Norwegian text for the MCP tool `kommune_profil`
+  storst-parti.ts       — `storstParti()`: largest real party in a kommune's election result, skipping the "Andre" group (and returning it when it's larger). Used by Stedsprofil Politikk + JSON-LD and the MCP tool
+  nb.ts                 — `nb()` nb-NO thousands formatter, re-exported by home-facts.ts; import it from here in server code that shouldn't pull in home-facts' st-2025.json
   health-summary.ts     — Shared `synthesizeHealth()` helper used on /helse and Stedsprofil — turns 3 fastlege metrics into a plain-Norwegian one-line sentence with good/mixed/bad/neutral tone
   utm.ts                — UTM zone 33N → WGS84 conversion (for NVE ArcGIS data)
   hoyde.ts              — Server-side Kartverket høyde-API + Geonorge address lookup for /map/punkt and /api/mcp (`hentHoyde` throws on outage, returns `moh: null` for "no data"; 30-day fetch cache), plus `parsePunkt` / `punktSti` / `formatDatakilde` shared with the map
   parse-coordinates.ts  — Parses pasted coordinates (decimal, decimal comma, Apple Maps °N/°E, Google DMS, Garmin decimal minutes) + isWithinNorway(); used by /map search
   party-colors.ts       — Norwegian party colors (saturated fills + WCAG-AA-compliant text variants) + `partyShort()` display names, incl. historical NKP / FELLES for the 1945– timeline; used by /valg and Stedsprofil Politikk section
   utils.ts              — cn() helper
-  home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties) + `nb()` nb-NO thousands formatter
+  home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties); re-exports `nb()` from nb.ts
   valg-historikk.ts     — Server-only. Per-election summary of historikk.json (largest party nationally, top 3 by kommuner won, kommune count) for the crawlable table on /valg
 
 scripts/
@@ -339,7 +342,7 @@ Not a map — a portrait of a place. One pre-rendered dashboard per kommune at `
 6. **Demografi** — three stacked-bar cards (Eierforhold / Boligtyper / Utdanningsnivå) with blue-gradient segments and a legend showing each category's exact percent. Not derived — reads straight from `profile.demografi` (SSB 14891 + 06265 + 09429). Mirrors the raw data the snapshot generator samples from, so the reader can see the full distribution, not just the surfaced outlier.
 7. **Skoler og barnehager** — 3 stat cards (Grunnskoler, Videregående, Barnehager) with totalStudents/totalChildren context. **Nasjonale prøver** sub-section (when data exists): 3 cards showing Grunnskolepoeng (with rank), Lesing %, Regning % for 8. trinn, plus an explanatory paragraph. ~337/357 kommuner have data; suppressed for small cohorts. Største skoler list with top 5. Deep-links to `/skoler?lat=&lon=&z=12`.
 8. **Helsetilbud** — Plain-language synthesis line (from `synthesizeHealth()`) + 3 stat cards (Ledig kapasitet, Uten fastlege, Pasienter per lege) with ranks, plus an "Utvikling siden 2018" delta. Deep-links to `/helse#kommune-<knr>`. Source: SSB 12005.
-9. **Politikk** — two cards (Stortingsvalg / Kommunestyrevalg): winning party + %, top 3 parties with bars, frammøte. Hidden when the kommune has no election data. Deep-links to `/valg#kommune-<knr>`. Source: Valgdirektoratet.
+9. **Politikk** — two cards (Stortingsvalg / Kommunestyrevalg): largest party + %, top 3 parties with bars, frammøte. The headline comes from `storstParti()` (src/lib/storst-parti.ts), never Valgdirektoratet's "Andre" row (small parties + lists together, which beats every real party in ~30 kommuner); when that row is larger, a note explains it. Hidden when the kommune has no election data. Deep-links to `/valg#kommune-<knr>`. Source: Valgdirektoratet.
 10. **Natur og verneområder** — verne % (km² + rank) + DNT/fjellhytter count. Deep-links to `/vern#kommune-<knr>`.
 11. **Energi** — installert MW, kraftverk count by type, magasiner, top 5 plants list. Deep-links to `/energikart?lat=&lon=&z=10`.
 12. **Infrastruktur** — charging stations (total + ≥50 kW), cabins. Deep-links to `/lading?lat=&lon=&z=11`.
@@ -415,7 +418,7 @@ Every new page MUST be rigged for Google Search and AI search (ChatGPT, Perplexi
 - Canonical URLs site-wide via `alternates.canonical` (resolves against `metadataBase`)
 - Google Analytics (G-T8XDP59WNK, property 531544346) — dedicated property for datakart.no. The tag only renders when `VERCEL_ENV === "production"` (layout.tsx), so localhost and Vercel previews don't pollute the data
 - Google Search Console — site verified, sitemap submitted
-- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup directly instead of only finding the page. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
+- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup and the kommune facts directly instead of only finding the pages. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
 - **FAQ accordions need `hiddenUntilFound`** on `<Accordion>` — Base UI renders closed panels empty otherwise, so the answers were only in the JSON-LD, not the HTML. /map has it; the other FAQ pages (valg, vern, lonn, …) don't yet
 
 ### AI search optimization:

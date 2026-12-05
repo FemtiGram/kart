@@ -41,6 +41,11 @@ export function partyFill(kode: string | undefined): string {
   return PARTY_FILL[kode] ?? FALLBACK_FILL;
 }
 
+/** False for local lists and small parties: they share the gray fallback fill. */
+export function hasPartyColor(kode: string): boolean {
+  return kode in PARTY_FILL;
+}
+
 export function partyText(kode: string | undefined): string {
   if (!kode) return FALLBACK_TEXT;
   return PARTY_TEXT[kode] ?? FALLBACK_TEXT;

@@ -82,7 +82,7 @@ const faqs = [
   },
   {
     q: "Kan jeg bruke høydekartet i Claude, ChatGPT eller andre KI-assistenter?",
-    a: `Ja. Datakart har en åpen MCP-server på ${MCP_URL} med verktøyet hoyde_over_havet. Legg adressen til som connector eller MCP-server i assistenten din, så kan den slå opp høyden over havet for en adresse eller et sett med koordinater i Norge og lenke til punktet i kartet. Serveren er gratis og krever ingen innlogging.`,
+    a: `Ja. Datakart har en åpen MCP-server på ${MCP_URL} med verktøyet hoyde_over_havet. Legg adressen til som connector eller MCP-server i assistenten din, så kan den slå opp høyden over havet for en adresse eller et sett med koordinater i Norge og lenke til punktet i kartet. Med verktøyet kommune_profil kan den også hente fakta om alle 357 kommuner, som folketall, boligpriser og valgresultat. Serveren er gratis og krever ingen innlogging.`,
   },
   {
     q: "Hvordan fungerer terrengkartet?",

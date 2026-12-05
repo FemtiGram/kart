@@ -12,6 +12,7 @@ import { KommuneWeather } from "@/components/kommune-weather";
 import { KommuneMiniMap } from "@/components/kommune-mini-map-loader";
 import { synthesizeHealth, type HealthTone } from "@/lib/health-summary";
 import { partyFill, partyText } from "@/lib/party-colors";
+import { storstParti } from "@/lib/storst-parti";
 import { Map as MapIcon } from "lucide-react";
 
 // ─── Static params ───────────────────────────────────────────
@@ -1110,78 +1111,87 @@ function HelseSection({ profile }: { profile: KommuneProfile }) {
   );
 }
 
+const formatPct = (v: number, d = 1) =>
+  `${v.toFixed(d).replace(".", ",")} %`;
+
+function ValgCard({
+  label,
+  valg,
+}: {
+  label: string;
+  valg: NonNullable<NonNullable<KommuneProfile["politikk"]>["stortingsvalg"]>;
+}) {
+  const maxBar = Math.max(...valg.partier.map((x) => x.prosent), 1);
+  // Never "Andre": that row is all the small parties and lists together.
+  const storst = storstParti(valg.partier);
+  if (!storst) return null;
+  const { parti, andre } = storst;
+  return (
+    <div className="rounded-2xl border bg-card px-5 py-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-foreground/70">
+        {label} {valg.år}
+      </p>
+      <div className="mt-2 flex items-baseline gap-2">
+        <span
+          className="text-2xl font-extrabold leading-none"
+          style={{ color: partyText(parti.kode) }}
+        >
+          {parti.kode}
+        </span>
+        <span className="text-sm font-semibold text-foreground/80">
+          {formatPct(parti.prosent)}
+        </span>
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground truncate">
+        {parti.navn} — størst
+      </p>
+      {andre && (
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          «Andre» er mindre partier og lister samlet
+        </p>
+      )}
+
+      <ul className="mt-3 space-y-1.5 party-rows">
+        {valg.partier.slice(0, 3).map((part) => (
+          <li key={part.kode} className="group flex items-center gap-2">
+            <span
+              className="inline-block w-2 h-2 rounded-sm shrink-0"
+              style={{ background: partyFill(part.kode) }}
+            />
+            <span className="text-xs font-medium w-10 shrink-0">{part.kode}</span>
+            <div className="h-1 grow rounded-full bg-muted overflow-hidden transition-[height] duration-200 ease-out group-hover:h-1.5">
+              <div
+                className="h-full rounded-full transition-[filter] duration-200 ease-out group-hover:brightness-110"
+                style={{
+                  width: `${(part.prosent / maxBar) * 100}%`,
+                  background: partyFill(part.kode),
+                }}
+              />
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums w-10 text-right">
+              {formatPct(part.prosent)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {valg.frammote != null && (
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Frammøte:{" "}
+          <span className="font-semibold text-foreground/80">
+            {formatPct(valg.frammote)}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PolitikkSection({ profile }: { profile: KommuneProfile }) {
   const p = profile.politikk;
   if (!p || (!p.stortingsvalg && !p.kommunestyrevalg)) return null;
 
   const href = `/valg#kommune-${profile.knr}`;
-
-  const formatPct = (v: number, d = 1) =>
-    `${v.toFixed(d).replace(".", ",")} %`;
-
-  const ValgCard = ({
-    label,
-    valg,
-  }: {
-    label: string;
-    valg: NonNullable<typeof p.stortingsvalg>;
-  }) => {
-    const maxBar = Math.max(...valg.partier.map((x) => x.prosent), 1);
-    return (
-      <div className="rounded-2xl border bg-card px-5 py-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-foreground/70">
-          {label} {valg.år}
-        </p>
-        <div className="mt-2 flex items-baseline gap-2">
-          <span
-            className="text-2xl font-extrabold leading-none"
-            style={{ color: partyText(valg.vinner.kode) }}
-          >
-            {valg.vinner.kode}
-          </span>
-          <span className="text-sm font-semibold text-foreground/80">
-            {formatPct(valg.vinner.prosent)}
-          </span>
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground truncate">
-          {valg.vinner.navn} — størst
-        </p>
-
-        <ul className="mt-3 space-y-1.5 party-rows">
-          {valg.partier.slice(0, 3).map((part) => (
-            <li key={part.kode} className="group flex items-center gap-2">
-              <span
-                className="inline-block w-2 h-2 rounded-sm shrink-0"
-                style={{ background: partyFill(part.kode) }}
-              />
-              <span className="text-xs font-medium w-10 shrink-0">{part.kode}</span>
-              <div className="h-1 grow rounded-full bg-muted overflow-hidden transition-[height] duration-200 ease-out group-hover:h-1.5">
-                <div
-                  className="h-full rounded-full transition-[filter] duration-200 ease-out group-hover:brightness-110"
-                  style={{
-                    width: `${(part.prosent / maxBar) * 100}%`,
-                    background: partyFill(part.kode),
-                  }}
-                />
-              </div>
-              <span className="text-[11px] font-semibold tabular-nums w-10 text-right">
-                {formatPct(part.prosent)}
-              </span>
-            </li>
-          ))}
-        </ul>
-
-        {valg.frammote != null && (
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            Frammøte:{" "}
-            <span className="font-semibold text-foreground/80">
-              {formatPct(valg.frammote)}
-            </span>
-          </p>
-        )}
-      </div>
-    );
-  };
 
   return (
     <Section title="Politikk" icon={Vote} href={href}>
@@ -1466,20 +1476,16 @@ function buildJsonLd(profile: KommuneProfile) {
       unitText: "MW",
     });
   }
-  const stVinner = profile.politikk?.stortingsvalg;
-  if (stVinner) {
+  for (const [label, valg] of [
+    ["Stortingsvalg", profile.politikk?.stortingsvalg],
+    ["Kommunestyrevalg", profile.politikk?.kommunestyrevalg],
+  ] as const) {
+    const storst = valg ? storstParti(valg.partier) : null;
+    if (!valg || !storst) continue;
     additionalProperty.push({
       "@type": "PropertyValue",
-      name: `Største parti ved Stortingsvalg ${stVinner.år}`,
-      value: `${stVinner.vinner.navn} (${stVinner.vinner.prosent.toFixed(1).replace(".", ",")} %)`,
-    });
-  }
-  const koVinner = profile.politikk?.kommunestyrevalg;
-  if (koVinner) {
-    additionalProperty.push({
-      "@type": "PropertyValue",
-      name: `Største parti ved Kommunestyrevalg ${koVinner.år}`,
-      value: `${koVinner.vinner.navn} (${koVinner.vinner.prosent.toFixed(1).replace(".", ",")} %)`,
+      name: `Største parti ved ${label} ${valg.år}`,
+      value: `${storst.parti.navn} (${storst.parti.prosent.toFixed(1).replace(".", ",")} %)`,
     });
   }
 

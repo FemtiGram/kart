@@ -81,24 +81,7 @@ User types in search box (150ms debounce, skipped during IME composition)
 
 ## MCP server
 
-`/api/mcp` is a public, read-only MCP server (`mcp-handler`, Streamable HTTP, stateless, no auth) so AI assistants can call the elevation lookup directly. Users add `https://www.datakart.no/api/mcp` as a connector in claude.ai or ChatGPT, or run `claude mcp add --transport http datakart https://www.datakart.no/api/mcp` in Claude Code. The /map FAQ names the URL so people can find it.
-
-One tool, `hoyde_over_havet`:
-
-- **Input:** `lat` + `lon` (WGS84 decimal degrees), or `adresse`. Coordinates win when both are given.
-- **Address lookup:** `finnAdresse()` takes the first hit from Geonorge's `adresser/v1/sok`. A town after a comma narrows the search ("Strandkaien 2, Stavanger").
-- **Output:** a Norwegian sentence for the model to quote, plus `structuredContent` with `moh`, `lat`, `lon`, `adresse`, `kilde` and `kart` (a `/map?lat=&lon=&z=14` link, which `/map/punkt` renders with the height in the HTML).
-- **Errors** come back as `isError: true` tool results with a Norwegian message, never protocol errors: missing input, a point outside Norway's bounding box, an address Geonorge can't find, or Kartverket/Geonorge not answering within 4 seconds. A point at sea isn't an error: `moh` is `null`.
-
-Tool and field descriptions are in English because models read them. Every example value in them must be real: a model may copy the example address as-is.
-
-Test it without a client:
-
-```bash
-curl -sS -X POST https://www.datakart.no/api/mcp \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"hoyde_over_havet","arguments":{"adresse":"Strandkaien 2, Stavanger"}}}'
-```
+`/api/mcp` exposes the elevation lookup to AI assistants as the tool `hoyde_over_havet`, through the same `src/lib/hoyde.ts` as `/map/punkt`. Input, output, errors and a curl test are in [docs/mcp.md](../mcp.md#hoyde_over_havet), together with the server's other tool, `kommune_profil`.
 
 ---
 

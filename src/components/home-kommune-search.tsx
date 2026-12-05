@@ -3,6 +3,7 @@
 import { useState, useDeferredValue, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Search, MapPin, ArrowRight } from "lucide-react";
+import { normalizeKommuneNavn } from "@/lib/kommune-slug";
 
 /**
  * Lightweight "find your kommune" search for the home hero. Takes the
@@ -24,25 +25,6 @@ interface HomeKommuneItem {
   fylke: string | null;
 }
 
-/**
- * Lowercase + strip Norwegian and Sami diacritics so a reader typing
- * "kautokeino" matches "Guovdageaidnu - Kautokeino". Same rules as the
- * directory page's KommuneIndex.
- */
-function normalize(s: string): string {
-  return s
-    .toLowerCase()
-    .replaceAll("æ", "ae")
-    .replaceAll("ø", "o")
-    .replaceAll("å", "a")
-    .replaceAll("á", "a")
-    .replaceAll("č", "c")
-    .replaceAll("ŋ", "ng")
-    .replaceAll("š", "s")
-    .replaceAll("ŧ", "t")
-    .replaceAll("ž", "z");
-}
-
 export function HomeKommuneSearch({
   kommuner,
 }: {
@@ -62,13 +44,13 @@ export function HomeKommuneSearch({
 
   const filtered = useMemo(() => {
     if (!q) return [];
-    const needle = normalize(q);
+    const needle = normalizeKommuneNavn(q);
     return kommuner
       .filter(
         (k) =>
-          normalize(k.name).includes(needle) ||
-          normalize(k.knr).includes(needle) ||
-          (k.fylke && normalize(k.fylke).includes(needle))
+          normalizeKommuneNavn(k.name).includes(needle) ||
+          normalizeKommuneNavn(k.knr).includes(needle) ||
+          (k.fylke && normalizeKommuneNavn(k.fylke).includes(needle))
       )
       .slice(0, 6);
   }, [kommuner, q]);
