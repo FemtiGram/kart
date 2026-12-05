@@ -3,7 +3,7 @@
 # Datakart — Project Guide for Claude
 
 ## What is this?
-A portfolio project showcasing Norwegian open geodata on interactive maps. Built to impress during job interviews. Deployed on Vercel (free tier, 10s serverless timeout).
+A portfolio project showcasing Norwegian open geodata on interactive maps. Built to impress during job interviews. Deployed on Vercel (free tier, 10s serverless timeout). Functions run in Stockholm (`"regions": ["arn1"]` in vercel.json) because nearly every upstream (Kartverket, Geonorge, SSB, NVE, MET.no) and nearly every user is in Norway — the default US East region made each upstream call cross the Atlantic twice.
 
 ## Tech Stack
 - **Framework:** Next.js 16.2.1 (Turbopack) — see AGENTS.md for version caveats
