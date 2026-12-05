@@ -71,9 +71,17 @@ User types in search box (150ms debounce, skipped during IME composition)
 
 | Level | TTL | Mechanism |
 |-------|-----|-----------|
-| Elevation | None | Per-request, no server or client cache |
+| Elevation (map) | None | The map calls Kartverket from the browser on every click |
+| Elevation (server) | 30 days | `/map/punkt` and `/api/mcp` go through `hentHoyde()` in `src/lib/hoyde.ts` with `next: { revalidate: 2592000 }`; terrain doesn't change |
 | Weather | 30 minutes | `next: { revalidate: 1800 }` in `/api/weather` |
 | Address search | 1h edge + 24h SWR | `/api/sok` proxy sets `Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400` |
+| Address lookup (MCP) | 1 hour | `finnAdresse()` in `src/lib/hoyde.ts`, `next: { revalidate: 3600 }` |
+
+---
+
+## MCP server
+
+`/api/mcp` exposes the elevation lookup to AI assistants as the tool `hoyde_over_havet`, through the same `src/lib/hoyde.ts` as `/map/punkt`. Input, output, errors and a curl test are in [docs/mcp.md](../mcp.md#hoyde_over_havet), together with the server's other tool, `kommune_profil`.
 
 ---
 

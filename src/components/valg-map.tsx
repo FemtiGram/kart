@@ -20,7 +20,8 @@ import { useHashSelection } from "@/lib/use-hash-selection";
 
 import type { Suggestion } from "@/lib/map-utils";
 
-import { partyFill, partyText } from "@/lib/party-colors";
+import { hasPartyColor, partyFill, partyText } from "@/lib/party-colors";
+import { storstParti } from "@/lib/storst-parti";
 import { KV_BLUE } from "@/lib/brand-colors";
 import { ValgTimeline, type KommuneStyle } from "@/components/valg-timeline";
 
@@ -37,6 +38,25 @@ interface KommuneValg {
   vinner: { kode: string; navn: string; prosent: number };
   partier: PartyResult[];
   frammote: number | null;
+  /** Set by medStorstParti when the "Andre" row is larger than `vinner`. */
+  andreProsent?: number | null;
+}
+
+/**
+ * The files' `vinner` is just the largest row, and that can be Valgdirektoratet's
+ * "Andre": the small parties and lists together, including lists that also
+ * have their own row. Swap in the largest real party (see storst-parti.ts), so
+ * the fill, legend, cards and comparison never call a group the winner.
+ */
+function medStorstParti(data: Record<string, KommuneValg>): Record<string, KommuneValg> {
+  const out: Record<string, KommuneValg> = {};
+  for (const [knr, e] of Object.entries(data)) {
+    const s = storstParti(e.partier);
+    out[knr] = s
+      ? { ...e, vinner: { kode: s.parti.kode, navn: s.parti.navn, prosent: s.parti.prosent }, andreProsent: s.andre?.prosent ?? null }
+      : e;
+  }
+  return out;
 }
 
 interface ValgFile {
@@ -130,15 +150,16 @@ export function ValgMap() {
       ]);
       const initial = manifestRes.find((m) => `${m.type}-${m.year}` === "st-2025") ?? manifestRes[0];
       const valgFile = (await fetch(`/data/valg/${initial.file}`).then((r) => r.json())) as ValgFile;
-      valgRef.current = valgFile.data;
+      const data = medStorstParti(valgFile.data);
+      valgRef.current = data;
       geoFeaturesRef.current = (geo.features ?? []).map((f: { properties: { kommunenummer: string; kommunenavn: string } }) => ({
         properties: { kommunenummer: f.properties.kommunenummer, navn: f.properties.kommunenavn },
       }));
       setGeoData(geo);
       setManifest(manifestRes);
       setActiveKey(`${initial.type}-${initial.year}`);
-      setValg(valgFile.data);
-      setLoadedCount(Object.keys(valgFile.data).length);
+      setValg(data);
+      setLoadedCount(Object.keys(data).length);
       setCounting(true);
       setLoading(false);
       setTimeout(() => setCounting(false), 800);
@@ -157,12 +178,13 @@ export function ValgMap() {
     setSwitching(true);
     try {
       const valgFile = (await fetch(`/data/valg/${entry.file}`).then((r) => r.json())) as ValgFile;
-      valgRef.current = valgFile.data;
+      const data = medStorstParti(valgFile.data);
+      valgRef.current = data;
       // GeoJSON remounts (key prop) → layerRefs from prior election are stale.
       layerRefs.current.clear();
-      setValg(valgFile.data);
+      setValg(data);
       setActiveKey(key);
-      setLoadedCount(Object.keys(valgFile.data).length);
+      setLoadedCount(Object.keys(data).length);
     } catch {
       // swallow — keep prior data
     } finally {
@@ -316,14 +338,17 @@ export function ValgMap() {
 
   const selectedEntry = selected ? valg[selected.kommunenummer] : null;
 
-  // Legend: count of kommuner per winning party (sorted desc, top 6 + "Andre")
-  const partyCounts = (() => {
+  // Legend: kommuner per winning party, most first. Local lists and small
+  // parties all get the gray fallback fill, so they share one row at the end
+  // (29 lists win one kommune each in Kommunestyrevalg 2023).
+  const { partyCounts, otherListsCount } = (() => {
     const counts: Record<string, number> = {};
+    let other = 0;
     for (const v of Object.values(valg)) {
-      counts[v.vinner.kode] = (counts[v.vinner.kode] ?? 0) + 1;
+      if (hasPartyColor(v.vinner.kode)) counts[v.vinner.kode] = (counts[v.vinner.kode] ?? 0) + 1;
+      else other++;
     }
-    const sorted = Object.entries(counts).sort(([, a], [, b]) => b - a);
-    return sorted;
+    return { partyCounts: Object.entries(counts).sort(([, a], [, b]) => b - a), otherListsCount: other };
   })();
 
   return (
@@ -560,6 +585,11 @@ export function ValgMap() {
                         </span>
                       </div>
                       <p className="text-xs text-foreground/70 mt-1">Største parti — {active?.label ?? ""}</p>
+                      {selectedEntry.andreProsent != null && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          «Andre» i stemmefordelingen er mindre partier og lister samlet, ikke ett parti.
+                        </p>
+                      )}
                     </div>
 
                     {/* Top partier */}
@@ -796,6 +826,13 @@ export function ValgMap() {
                     <span className="text-muted-foreground tabular-nums">{count}</span>
                   </li>
                 ))}
+                {otherListsCount > 0 && (
+                  <li className="flex items-center gap-2 text-xs">
+                    <span className="inline-block w-3 h-3 rounded-sm" style={{ background: partyFill(undefined) }} />
+                    <span className="font-medium">Andre lister</span>
+                    <span className="text-muted-foreground tabular-nums">{otherListsCount}</span>
+                  </li>
+                )}
               </ul>
             </div>
             <button
@@ -813,6 +850,9 @@ export function ValgMap() {
       <InfoModal open={showInfo} onClose={() => setShowInfo(false)} title="Om valgkartet">
         <p>
           Kartet viser <span className="font-medium text-foreground">det største partiet i hver kommune</span> ved valget. Hver kommune er farget etter vinnerpartiet, og du kan bytte mellom Stortingsvalg og Kommunestyrevalg samt år i toppen.
+        </p>
+        <p>
+          Lokale lister og mindre partier er grå. «Andre» i Valgdirektoratets tall er alle de mindre partiene og listene samlet, så det regnes ikke som et parti: kommunen får fargen til det største partiet eller den største lista.
         </p>
         <p>
           Klikk på en kommune for å se full stemmefordeling, frammøte og endring fra forrige valg.
