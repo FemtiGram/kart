@@ -60,7 +60,7 @@ const navGroups: NavGroup[] = [
       { href: "/kommune", label: "Stedsprofil", icon: MapPinned, description: "Alle 357 kommuner i ett sammendrag" },
       { href: "/skoler", label: "Skoler og barnehager", icon: GraduationCap, description: "Alle skoler og barnehager i Norge" },
       { href: "/helse", label: "Helsetilbud", icon: HeartPulse, description: "Sykehus, legevakt og klinikker" },
-      { href: "/lonn", label: "Inntektskart", icon: DollarSign, description: "Median inntekt per kommune" },
+      { href: "/lonn", label: "Inntektskart", icon: DollarSign, description: "Lønn og inntekt per kommune" },
       { href: "/bolig", label: "Boligpriser", icon: TrendingUp, description: "Kvadratmeterpris per kommune" },
       { href: "/kostnader", label: "Kostnader", icon: Wallet, description: "Gebyrer og eiendomsskatt" },
       { href: "/valg", label: "Valgkart", icon: Vote, description: "Stortingsvalget 2025 per kommune" },

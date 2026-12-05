@@ -12,6 +12,7 @@ import { KommuneWeather } from "@/components/kommune-weather";
 import { KommuneMiniMap } from "@/components/kommune-mini-map-loader";
 import { synthesizeHealth, type HealthTone } from "@/lib/health-summary";
 import { partyFill, partyText } from "@/lib/party-colors";
+import { yoyPct } from "@/lib/inntekt";
 import { storstParti } from "@/lib/storst-parti";
 import { Map as MapIcon } from "lucide-react";
 
@@ -96,6 +97,16 @@ function kommuneFacts(profile: KommuneProfile) {
     faqs.push({
       q: `Hvor mange bor i ${profile.name}?`,
       a: `${profile.name} har ${fmtNumber(pop)} innbyggere${perJan}, ifølge SSB.${largest ? ` Det gjør kommunen til ${largest} etter folketall, av ${totals.kommuner}.` : ""}`,
+    });
+  }
+  const lonn = profile.lonn;
+  const inntektYears = totals.inntektYears;
+  if (lonn && inntektYears) {
+    const lonnRank = profile.ranks.lonn ?? null;
+    const national = totals.inntektNational?.lonn ?? null;
+    faqs.push({
+      q: `Hva tjener folk i ${profile.name}?`,
+      a: `Median lønnsinntekt i ${profile.name} var ${fmtCurrency(lonn.median)} før skatt i ${inntektYears.lonn} for innbyggere over 17 år med lønn, ifølge foreløpige tall fra SSB.${lonnRank != null ? ` Det er nummer ${lonnRank} av ${totals.lonnTotal ?? totals.kommuner} kommuner${national != null ? ` (hele landet: ${fmtCurrency(national)})` : ""}.` : ""}${profile.income != null ? ` Median inntekt etter skatt per husholdning var ${fmtCurrency(profile.income)} i ${inntektYears.husholdning}.` : ""}`,
     });
   }
   if (profile.fylke) {
@@ -192,11 +203,19 @@ function Hero({ profile }: { profile: KommuneProfile }) {
           value={fmtNumber(population)}
           context={fmtRank(ranks.population, totals.popTotal)}
         />
-        <Stat
-          label="Median inntekt"
-          value={fmtCurrency(profile.income)}
-          context={fmtRank(ranks.income, totals.incomeTotal)}
-        />
+        {profile.lonn && totals.inntektYears ? (
+          <Stat
+            label={`Median lønn ${totals.inntektYears.lonn}`}
+            value={fmtCurrency(profile.lonn.median)}
+            context={fmtRank(ranks.lonn ?? null, totals.lonnTotal ?? totals.kommuner)}
+          />
+        ) : (
+          <Stat
+            label="Median inntekt"
+            value={fmtCurrency(profile.income)}
+            context={fmtRank(ranks.income, totals.incomeTotal)}
+          />
+        )}
       </div>
       {profile.snapshot && profile.snapshot.length > 0 && (
         <div className="mt-4 rounded-2xl border bg-card px-5 py-4">
@@ -277,6 +296,67 @@ function YoyBadge({ value, fromYear }: { value: number; fromYear?: string }) {
       {positive ? "+" : ""}
       {value.toFixed(1)} %{fromYear ? ` fra ${fromYear}` : ""}
     </span>
+  );
+}
+
+// ─── Section: Inntekt og lønn ────────────────────────────────
+
+function InntektSection({ profile }: { profile: KommuneProfile }) {
+  const totals = getTotals();
+  const years = totals.inntektYears;
+  const { name, lonn, manedslonn } = profile;
+  if (!years || (!lonn && profile.income == null && !manedslonn)) return null;
+  const change = lonn ? yoyPct(lonn.median, lonn.prev, lonn.personer) : null;
+  const national = totals.inntektNational?.lonn ?? null;
+  const gap = manedslonn?.bor != null && manedslonn.jobb != null ? manedslonn.bor - manedslonn.jobb : null;
+  const gapPct = gap != null && manedslonn?.jobb ? (Math.abs(gap) / manedslonn.jobb) * 100 : null;
+
+  return (
+    <Section title="Inntekt og lønn" icon={Briefcase} href={`/lonn#kommune-${profile.knr}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {lonn && (
+          <Stat
+            label={`Lønn per person ${years.lonn}`}
+            value={fmtCurrency(lonn.median)}
+            context={fmtRank(profile.ranks.lonn ?? null, totals.lonnTotal ?? totals.kommuner)}
+            contextRight={change != null && years.lonnPrev ? <YoyBadge value={change} fromYear={String(years.lonnPrev)} /> : undefined}
+          />
+        )}
+        {profile.income != null && (
+          <Stat
+            label={`Husholdning etter skatt ${years.husholdning}`}
+            value={fmtCurrency(profile.income)}
+            context={fmtRank(profile.ranks.income, totals.incomeTotal)}
+          />
+        )}
+        {manedslonn?.bor != null && (
+          <Stat
+            label={`Månedslønn ${years.manedslonn}`}
+            value={fmtCurrency(manedslonn.bor)}
+            context={manedslonn.jobb != null ? `Jobbene her: ${fmtCurrency(manedslonn.jobb)}` : undefined}
+          />
+        )}
+      </div>
+      <div className="mt-4 space-y-2 text-sm leading-relaxed text-foreground/80 max-w-2xl">
+        {lonn && (
+          <p>
+            Halvparten av innbyggerne over 17 år som hadde lønn, tjente mer enn {fmtCurrency(lonn.median)} før skatt i {years.lonn}
+            {national != null ? ` (hele landet: ${fmtCurrency(national)})` : ""}.
+            {lonn.kvinner != null && lonn.menn != null ? ` Kvinner: ${fmtCurrency(lonn.kvinner)}, menn: ${fmtCurrency(lonn.menn)}.` : ""}
+            {" "}Foreløpige tall fra SSB.
+          </p>
+        )}
+        {gap != null && gapPct != null && (
+          <p>
+            {gapPct < 2
+              ? `Folk som bor i ${name}, tjener omtrent det samme som jobbene i kommunen betaler (median månedslønn, omregnet til heltid).`
+              : gap > 0
+                ? `Folk som bor i ${name}, tjener ${fmtCurrency(gap)} mer i måneden enn jobbene i kommunen betaler (median månedslønn, omregnet til heltid).`
+                : `Jobbene i ${name} betaler ${fmtCurrency(-gap)} mer i måneden enn det folk som bor her, tjener (median månedslønn, omregnet til heltid).`}
+          </p>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -1443,10 +1523,19 @@ function buildJsonLd(profile: KommuneProfile) {
       value: profile.population,
     });
   }
+  const inntektYears = getTotals().inntektYears;
+  if (profile.lonn && inntektYears) {
+    additionalProperty.push({
+      "@type": "PropertyValue",
+      name: `Median lønnsinntekt per person ${inntektYears.lonn}`,
+      value: profile.lonn.median,
+      unitText: "NOK",
+    });
+  }
   if (profile.income != null) {
     additionalProperty.push({
       "@type": "PropertyValue",
-      name: "Median inntekt etter skatt",
+      name: inntektYears ? `Median inntekt etter skatt per husholdning ${inntektYears.husholdning}` : "Median inntekt etter skatt",
       value: profile.income,
       unitText: "NOK",
     });
@@ -1578,6 +1667,7 @@ export default async function KommunePage({
         <Hero profile={profile} />
         <MuligheterSection profile={profile} />
         <KartSection profile={profile} />
+        <InntektSection profile={profile} />
         <BoligSection profile={profile} />
         <KostnadSection profile={profile} />
         <DemografiSection profile={profile} />

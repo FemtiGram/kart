@@ -35,7 +35,7 @@ const maps = [
   {
     href: "/lonn",
     title: "Inntektskart",
-    description: "Median inntekt etter skatt per husholdning.",
+    description: "Lønn per person, inntekt per husholdning og hvor folk tjener mest.",
     icon: DollarSign,
   },
   {

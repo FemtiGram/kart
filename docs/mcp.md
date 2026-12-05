@@ -52,7 +52,7 @@ It never guesses. Herøy (1515, 1818), Våler (3114, 3419) or a partial name wit
 |-------|---------|
 | `kommunenummer`, `navn`, `fylke`, `arealKm2` | Identity. `navn` keeps both names of bilingual kommuner |
 | `innbyggere`, `innbyggereAar`, `innbyggereRangering`, `antallKommuner` | SSB 07459 per 1 January, rank by population (1 = largest) of 357 |
-| `medianinntekt` | Median household income after tax (SSB InntektStruk13) |
+| `medianinntekt` | Median household income after tax (SSB 06944, the table formerly queried as InntektStruk13) |
 | `enebolig` | `krPerM2`, `aar`, `salg`: the latest year SSB 06035 has for this kommune (not always the national latest year). Null in ~70 kommuner with too few sales |
 | `gebyrer` | Vann + avløp + avfall + feiing per year (SSB 12842) |
 | `eiendomsskatt` | `har`, `krPerAar120m2`, `promille`, `aar` (SSB 14674). `har: false` = no property tax on homes |
