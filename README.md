@@ -19,7 +19,7 @@ Live at: [datakart.no](https://datakart.no)
 | Ladestasjoner | `/lading` | All EV charging stations in Norway | [docs/maps/lading.md](docs/maps/lading.md) |
 | Turisthytter | `/hytter` | Mountain huts and wilderness cabins | [docs/maps/hytter.md](docs/maps/hytter.md) |
 | Høydekart | `/map` | Click anywhere for elevation (m.o.h.) and live weather | [docs/maps/hoyde.md](docs/maps/hoyde.md) |
-| Inntektskart | `/lonn` | Choropleth: median household income per municipality with kommune comparison | [docs/maps/inntekt.md](docs/maps/inntekt.md) |
+| Inntektskart | `/lonn` | Choropleth: wages per person, household income after tax, and monthly wage where people live vs. work, with kommune comparison | [docs/maps/inntekt.md](docs/maps/inntekt.md) |
 | Verneområder | `/vern` | Choropleth: protected nature area per municipality (km²) | [docs/maps/vern.md](docs/maps/vern.md) |
 | Kostnader | `/kostnader` | Choropleth of what it costs to live in each municipality: kommunale årsgebyr (water, sewage, waste, chimney) and eiendomsskatt (property tax) with Sammenlign comparison feature. SSB tables 12842 + 14674 | |
 | Valgkart | `/valg` | Stortingsvalg 2025/2021 and Kommunestyrevalg 2023/2019 per kommune — vinnerparti choropleth, stemmefordeling, frammøte and endring from previous election. Compare two kommuner side by side. Animated timeline of all 21 Stortingsvalg 1945–2025 on today's kommuner. Data from Valgdirektoratet and SSB | [docs/maps/valg.md](docs/maps/valg.md) |
@@ -119,7 +119,7 @@ The seed scripts are also run automatically as a `prebuild` hook when deploying.
 | River observations | NVE HydAPI | Per-request |
 | Housing prices | SSB table 06035 (Selveierboliger) | 24-hour server cache |
 | Population | SSB table 07459 | Build-time static JSON |
-| Income | SSB InntektStruk13 | 24-hour server cache |
+| Income | SSB tables 14780 (wages per person), 06944 (household after tax), 12852 (monthly wage, bosted vs. arbeidssted) | Build-time static JSON |
 | Schools | Utdanningsdirektoratet NSR (`data-nsr.udir.no`) | Build-time static JSON |
 | Kindergartens | Utdanningsdirektoratet NBR (`data-nbr.udir.no`) | Build-time static JSON |
 | Fastlege data | SSB table 12005 (Fastlegelister og fastlegekonsultasjoner) | Build-time static JSON |

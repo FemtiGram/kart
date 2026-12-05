@@ -48,7 +48,9 @@ Full NVE layer catalog: [nve-arcgis-data.md](nve-arcgis-data.md)
 | API | Endpoint | Used In | Status |
 |-----|----------|---------|--------|
 | MET.no Locationforecast | `api.met.no/weatherapi/` | Elevation, cabins | In use |
-| SSB InntektStruk13 | `data.ssb.no/api/v0/` | Inntektskart | In use |
+| SSB tabell 14780 (lønn per person) | `data.ssb.no/api/v0/` | Inntektskart, Stedsprofil (build-time) | In use |
+| SSB tabell 06944 (husholdning etter skatt, = InntektStruk13) | `data.ssb.no/api/v0/` | Inntektskart, Stedsprofil (build-time) | In use |
+| SSB tabell 12852 (månedslønn bosted/arbeidssted) | `data.ssb.no/api/v0/` | Inntektskart, Stedsprofil (build-time) | In use |
 | SSB tabell 08936 | `data.ssb.no/api/v0/` | Verneområder | In use |
 | OpenStreetMap Overpass | `overpass-api.de/api/` | Charging, cabins (build-time) | In use |
 | OpenTopoMap tiles | `tile.opentopomap.org/` | Elevation map (terreng) | In use |
