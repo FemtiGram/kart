@@ -21,6 +21,8 @@ const TRACKED = [
   { label: "Kommune pages: «Hvor mange bor i …» titles + 2026 population", labelNb: "Kommunesidene: «Hvor mange bor i …»-titler og folketall for 2026", changedOn: "2026-10-10", pageRe: "^https://(www\\.)?datakart\\.no/kommune/.+", query: "innbyggere|bor i|bor det i|folketall|befolkning" },
   { label: "/eiendom: title, intro and FAQ for «tomtegrenser»", labelNb: "Tomtegrenser: ny tittel, introtekst og spørsmål og svar", changedOn: "2026-10-11", page: "/eiendom" },
   { label: "/valg: 1945–2025 timeline + crawlable table", labelNb: "Valgkart: tidslinje 1945–2025 og tabell for Google", changedOn: "2026-10-10", page: "/valg" },
+  { label: "/lading: «Ladekart» title, intro and FAQ counted from NOBIL", labelNb: "Ladestasjoner: «Ladekart»-tittel, introtekst og tall fra NOBIL", changedOn: "2026-12-05", page: "/lading" },
+  { label: "/magasin: «Fyllingsgrad» title + this week's NVE fill level in the HTML", labelNb: "Magasinkart: «Fyllingsgrad»-tittel og ukens fyllingsgrad fra NVE i teksten", changedOn: "2026-12-05", page: "/magasin" },
 ];
 
 // ─── Periods ─────────────────────────────────────────────────────────────
