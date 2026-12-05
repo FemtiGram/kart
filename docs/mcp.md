@@ -18,7 +18,7 @@ User-facing docs are on [/ki](https://www.datakart.no/ki) (`src/app/ki/page.tsx`
 - **Tool and field descriptions are in English** (models read them); **answers are in Norwegian** like the rest of the site.
 - **Every example value in a description must be real.** Models copy examples as they are: an example address that Geonorge can't find made the model's first call fail (Dec 2026).
 - Each tool has an `outputSchema` and returns `structuredContent` plus a Norwegian text the model can quote, ending in a link back to the page on datakart.no.
-- `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`. `openWorldHint` is true only when the tool calls an outside service.
+- `title` both on the tool and in `annotations.title` (the directory portal reads the annotation), plus `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`. `openWorldHint` is true only when the tool calls an outside service.
 - **Errors are tool results with `isError: true` and a Norwegian message, never protocol errors or thrown exceptions**, so the model can read them and try again. The SDK skips `outputSchema` validation for error results, so they carry text only.
 
 ---
