@@ -27,7 +27,8 @@ src/app/
   lonn/page.tsx         — Income choropleth
   vern/page.tsx         — Protected areas choropleth
   bolig/page.tsx        — Housing prices bubble map
-  map/page.tsx          — "Høyde over havet" elevation + weather map (top traffic page). crawlable intro, "Norges høyeste fjell" section (Galdhøpiggen + Glittertind only — heights verified) and FAQ (FAQPage JSON-LD) below the map
+  map/page.tsx          — "Høyde over havet" elevation + weather map (top traffic page). Static; the content lives in components/elevation-page.tsx: crawlable intro, "Norges høyeste fjell" section (Galdhøpiggen + Glittertind only — heights verified) and FAQ (FAQPage JSON-LD) below the map
+  map/punkt/page.tsx    — Dynamic twin of /map for links to a point: next.config.ts rewrites /map?lat=&lon= here (browser keeps the /map URL). Fetches the point's height on the server (2.5s cap, React cache shared with generateMetadata) and renders it as text + in title/description/og:url, so crawlers, AI assistants and link previews see the number. Kartverket down → page renders without the answer. Canonical stays /map
   energi/page.tsx       — Category landing for Energi (hub for /energikart, /magasin, /lading)
   natur/page.tsx        — Category landing for Natur (hub for /map, /hytter, /vern)
   samfunn/page.tsx      — Category landing for Samfunn (hub for Stedsprofil, /bolig, /lonn, /helse, /skoler, /kostnader, /valg, /prisvekst)
@@ -59,6 +60,7 @@ src/app/
     inflation/route.ts  — SSB KPI + KPI-JAE + Norges Bank rate + Eurostat HICP
     sok/route.ts        — Geonorge adresser proxy (free-text + punktsok), 1h edge cache + SWR
     eiendom/route.ts    — Kartverket åpent eiendoms-API proxy (parcel polygons at a point), 1h edge cache + SWR
+    mcp/route.ts        — Public read-only MCP server (mcp-handler 2, stateless Streamable HTTP, no auth) at https://www.datakart.no/api/mcp. One tool, `hoyde_over_havet` (lat/lon or a Norwegian address → moh., source, link to /map). Tool descriptions in English (read by models), answers in Norwegian. Named in the /map FAQ so people can add it to Claude/ChatGPT as a connector
 
 src/components/
   navbar.tsx            — Shared nav with grouped dropdowns (Energi/Natur/Samfunn) + mobile sheet
@@ -90,6 +92,7 @@ src/components/
   valg-timeline.tsx     — /valg "Tidslinje": Stortingsvalg 1945–2025 from historikk.json, winner fill with opacity by winning share, CSS cross-fade (`.valg-timeline` in globals.css). Owns the kommune colours via the page's `geoStyle` (react-leaflet re-applies `style` on every parent render, so the styler must live there, not in direct setStyle calls). Hover/tap → kommune's top 3 in the panel
   eiendom-map.tsx       — /eiendom map: address search or zoom-gated map click → matrikkel parcel polygon + compact card/detail sheet. Area via src/lib/geodesic-area.ts (turf-style spherical, no projection). Owner data NOT in open API — links to Kartverket's Se eiendom
   eiendom-map-loader.tsx — Dynamic wrapper for eiendom-map (ssr: false)
+  elevation-page.tsx    — Server component shared by /map and /map/punkt: metadata, intro, peaks, FAQ (+ JSON-LD), and the "Høyde for punktet i lenken" answer card when given a point
   valg-map-loader.tsx   — Dynamic wrapper for valg-map (ssr: false)
   footer.tsx            — Shared footer with three-column layout (brand / Utforsk grouped by theme / Ressurser)
   bar-sparkline.tsx     — Shared year-by-year bar chart used in detail sheets (bolig trend + compare, helse kapasitet, energi oil/gas production). Hover/touch-drag/arrow keys show a clamped tooltip with the exact value; supports null years ("Ingen data"), a shared `max` for side-by-side charts, and a `baseline` for narrow-band series
@@ -106,6 +109,7 @@ src/lib/
   kommune-slug.ts       — Pure function that mirrors the build-time slugify logic (knr-name) for client-side URL construction
   health-summary.ts     — Shared `synthesizeHealth()` helper used on /helse and Stedsprofil — turns 3 fastlege metrics into a plain-Norwegian one-line sentence with good/mixed/bad/neutral tone
   utm.ts                — UTM zone 33N → WGS84 conversion (for NVE ArcGIS data)
+  hoyde.ts              — Server-side Kartverket høyde-API + Geonorge address lookup for /map/punkt and /api/mcp (`hentHoyde` throws on outage, returns `moh: null` for "no data"; 30-day fetch cache), plus `parsePunkt` / `punktSti` / `formatDatakilde` shared with the map
   parse-coordinates.ts  — Parses pasted coordinates (decimal, decimal comma, Apple Maps °N/°E, Google DMS, Garmin decimal minutes) + isWithinNorway(); used by /map search
   party-colors.ts       — Norwegian party colors (saturated fills + WCAG-AA-compliant text variants) + `partyShort()` display names, incl. historical NKP / FELLES for the 1945– timeline; used by /valg and Stedsprofil Politikk section
   utils.ts              — cn() helper
@@ -283,6 +287,7 @@ All maps use a **compact floating card + expandable bottom Sheet** pattern:
 - **Shareable URL:** the selection is mirrored to `?lat=&lon=&z=` with `history.replaceState` (no back-button spam) and cleared when the card closes. Written on selection changes only, never on zoom — Next's router treats `replaceState` as a navigation and would drop a pending `<Link>` click. "Del" uses the Web Share API (live zoom from a ref), falling back to clipboard. Deep links are only honoured if present when the map mounts (`landedWithParams`, read from `useSearchParams` — **not** `window.location`, which still holds the previous page's URL during a client-side `<Link>` navigation) — otherwise the map's own URL writes would re-trigger `useInitialPosition`
 - **Empty-state CTA:** with nothing selected, a bottom card's primary button "Hvor høyt over havet er jeg?" runs the same `useGeolocation` lookup as the small button by the search field (browser permission prompt; deny → Oslo + toast). Both send GA event `min_posisjon` with `source: cta | searchbar`. Matches the top Search Console query for /map
 - **Weather waits for elevation** and passes it as `altitude` to `/api/weather`; elevation renders first. All responses are guarded by a selection sequence ref so stale results can't overwrite a newer selection
+- **Server-rendered answer for links to a point:** `/map?lat=&lon=` is rewritten (next.config.ts, `beforeFiles`, needs both params) to `/map/punkt`, which puts the height into the HTML — the map itself is `ssr: false`, so without this a shared link showed crawlers only "Laster kart...". Bare `/map` stays static. The browser URL stays `/map`, so `useSearchParams` and the nav's active state behave as before
 
 ### Energy map specifics:
 - **Sjøkart overlay:** Optional Kartverket nautical chart layer (sjokartraster), toggled in tile switcher, off by default
@@ -404,6 +409,8 @@ Every new page MUST be rigged for Google Search and AI search (ChatGPT, Perplexi
 - Canonical URLs site-wide via `alternates.canonical` (resolves against `metadataBase`)
 - Google Analytics (G-T8XDP59WNK, property 531544346) — dedicated property for datakart.no. The tag only renders when `VERCEL_ENV === "production"` (layout.tsx), so localhost and Vercel previews don't pollute the data
 - Google Search Console — site verified, sitemap submitted
+- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup directly instead of only finding the page. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
+- **FAQ accordions need `hiddenUntilFound`** on `<Accordion>` — Base UI renders closed panels empty otherwise, so the answers were only in the JSON-LD, not the HTML. /map has it; the other FAQ pages (valg, vern, lonn, …) don't yet
 
 ### AI search optimization:
 - **Structured data matters** — AI systems extract facts from JSON-LD and meta descriptions. Make descriptions factual and specific ("Gjennomsnittlig kvadratmeterpris for 264 kommuner") not vague ("Utforsk boligdata").
@@ -485,7 +492,7 @@ Three-tier convention: `-light` for the background tint, base for icons/borders/
 | Election history | SSB tabell 08092 (Stortingsvalg, godkjente stemmer per parti per kommune 1945–2025) + SSB Klass 131 (kommune changes) | Static JSON, regenerated manually |
 | Finn.no location codes | Scraped from `finn.no/realestate/homes/search.html` (embedded JSON) | Build-time static JSON |
 | Weather | MET.no locationforecast (altitude-corrected on /map) | 30min server cache |
-| Elevation | Kartverket høyde-API | Per-request |
+| Elevation | Kartverket høyde-API | Per-request from the browser; server lookups (/map/punkt, /api/mcp) cached 30 days |
 | Terrain grid (Høydekart card art only) | Mapzen Terrain Tiles on AWS Open Data (Norway © Kartverket) | One-off fetch, committed as scripts/data/terrain.png |
 | Kommune boundaries | GitHub (robhop/fylker-og-kommuner) | Build-time static GeoJSON |
 | Address search | Geonorge adresser API (via `/api/sok` proxy) | 1h edge cache + 24h SWR |

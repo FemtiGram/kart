@@ -16,6 +16,7 @@ import { TileToggle } from "@/components/tile-toggle";
 import { DriveLink } from "@/components/drive-link";
 import { useInitialPosition } from "@/lib/use-initial-position";
 import { isWithinNorway, parseCoordinates } from "@/lib/parse-coordinates";
+import { formatDatakilde } from "@/lib/hoyde";
 
 function weatherIcon(symbolCode: string): LucideIcon {
   const c = symbolCode.toLowerCase();
@@ -103,12 +104,6 @@ const SEARCH_ZOOM = 16;
 
 /** Pixels at the bottom of the map covered by the compact card (card height + bottom offset). */
 const CARD_CLEARANCE = 210;
-
-/** Turns the høyde-API's `datakilde` code (e.g. "dtm1_33_…") into a readable label. Unknown formats are shown as-is. */
-function formatDatakilde(code: string): string {
-  const m = code.match(/^dtm(\d+)/i);
-  return m ? `Kartverkets terrengmodell, ${m[1]} m oppløsning` : code;
-}
 
 /** fetch + JSON that rejects on HTTP errors, so a failed upstream ends up in the catch path instead of being rendered as data. */
 async function getJson<T>(url: string): Promise<T> {
