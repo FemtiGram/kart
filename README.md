@@ -38,7 +38,7 @@ Datakart runs a public, read-only [MCP](https://modelcontextprotocol.io) server 
 | `hoyde_over_havet` | `lat` + `lon` (WGS84), or `adresse` (a Norwegian street address) | Metres above sea level from Kartverket's terrain model, the matched address, the data source and a link to the point on `/map` |
 | `kommune_profil` | `kommune`: a name (Sami and Kven names too, accents optional) or a kommunenummer | Population with year and rank, fylke, area, median income, enebolig kr/m², municipal fees, property tax, fastlege capacity, the largest party in the latest elections, the three-sentence summary and a link to the Stedsprofil. Names two kommuner share (Herøy, Våler) return both instead of a guess |
 
-Add it as a custom connector in claude.ai (Settings → Connectors) or ChatGPT, or in Claude Code:
+User-facing setup instructions, examples and the privacy summary are on [datakart.no/ki](https://www.datakart.no/ki) (Norwegian, with an English summary); that page is also the documentation URL for the Anthropic Connectors Directory listing. Add it as a custom connector in claude.ai (Settings → Connectors) or ChatGPT, or in Claude Code:
 
 ```bash
 claude mcp add --transport http datakart https://www.datakart.no/api/mcp
