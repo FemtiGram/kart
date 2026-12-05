@@ -41,6 +41,7 @@ const utforskGroups = [
 
 const ressurserLinks = [
   { label: "Datakilder og lisenser", href: "/kilder" },
+  { label: "Bruk i Claude og ChatGPT", href: "/ki" },
   { label: "Personvern", href: "/personvern" },
   { label: "Åpen kildekode", href: "https://github.com/FemtiGram/kart", external: true },
   { label: "andersgram.no", href: "https://andersgram.no", external: true },

@@ -45,7 +45,8 @@ src/app/
   kostnader/opengraph-image.tsx — Dynamic OG image for /kostnader
   valg/page.tsx         — Election results choropleth: stortingsvalg + kommunestyrevalg per kommune (Valgdirektoratet) — type/year selectors, comparison sheet, "Tidslinje" 1945–2025, FAQ. Below the map a server-rendered table of all 21 Stortingsvalg (from valg-historikk.ts) so the timeline's facts are crawlable
   eiendom/page.tsx      — Tomtegrenser map: click (zoom-gated ≥12, crosshair cursor) or address search → parcel polygon from matrikkelen with gnr/bnr, accuracy class, and geodesic area (m² + mål)
-  personvern/page.tsx   — Privacy policy page
+  personvern/page.tsx   — Privacy policy page. Has a "KI-assistenter (MCP-server)" section and an English MCP summary — it is the privacy URL in the Connectors Directory listing, so update it when the MCP server starts receiving or forwarding anything new
+  ki/page.tsx           — "Datakart i Claude og ChatGPT": user-facing docs for the MCP server (connect in Claude / Claude Code / ChatGPT, the tools, example questions, limits, privacy, visible FAQ mirrored in FAQPage JSON-LD, English summary). Documentation URL of the Connectors Directory listing — add every new tool here
   api/
     bolig/route.ts      — SSB housing price data (table 06035)
     income/route.ts     — SSB income data
@@ -116,6 +117,7 @@ src/lib/
   parse-coordinates.ts  — Parses pasted coordinates (decimal, decimal comma, Apple Maps °N/°E, Google DMS, Garmin decimal minutes) + isWithinNorway(); used by /map search
   party-colors.ts       — Norwegian party colors (saturated fills + WCAG-AA-compliant text variants) + `partyShort()` display names, incl. historical NKP / FELLES for the 1945– timeline; used by /valg and Stedsprofil Politikk section
   utils.ts              — cn() helper
+  mcp.ts                — `MCP_URL`, the public MCP endpoint, shared by the /map FAQ, /ki and /personvern
   reservoir-fill.ts     — NVE magasinstatistikk: `fetchLatestFill()` (HentOffentligDataSisteUke, ~2.5 KB, national + NO1–NO5, + weekly median from HentOffentligDataMinMaxMedian). Throws on upstream failure; shared by /magasin and /api/reservoirs. Never use the ~5 MB HentOffentligData history endpoint (over Next's 2 MB fetch cache)
   charging-facts.ts     — Server-only. /lading counts from stations.json (stations, points, ≥50/≥150 kW, top fylker/operators, connector totals, parking and 24h shares)
   home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties); re-exports `nb()` from nb.ts
@@ -420,7 +422,7 @@ Every new page MUST be rigged for Google Search and AI search (ChatGPT, Perplexi
 - Canonical URLs site-wide via `alternates.canonical` (resolves against `metadataBase`)
 - Google Analytics (G-T8XDP59WNK, property 531544346) — dedicated property for datakart.no. The tag only renders when `VERCEL_ENV === "production"` (layout.tsx), so localhost and Vercel previews don't pollute the data
 - Google Search Console — site verified, sitemap submitted
-- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup and the kommune facts directly instead of only finding the pages. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
+- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup and the kommune facts directly instead of only finding the pages. User docs at /ki. In Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) the listing uses /ki as documentation URL and /personvern as privacy policy URL
 - **FAQ accordions need `hiddenUntilFound`** on `<Accordion>` — Base UI renders closed panels empty otherwise, so the answers were only in the JSON-LD, not the HTML. /map has it; the other FAQ pages (valg, vern, lonn, …) don't yet
 
 ### AI search optimization:

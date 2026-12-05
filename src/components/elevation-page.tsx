@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ElevationMapLoader } from "@/components/elevation-map-loader";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { formatDatakilde, formatKoordinater, type Hoyde, type Punkt } from "@/lib/hoyde";
+import { MCP_URL } from "@/lib/mcp";
 
 // Shared by /map (static) and /map/punkt (dynamic). A link to a point,
 // /map?lat=&lon=, is rewritten to /map/punkt in next.config.ts so that page
@@ -45,9 +46,6 @@ export const elevationMetadata: Metadata = {
   ],
 };
 
-/** Public MCP endpoint (src/app/api/mcp/route.ts), named in the FAQ so people can add it to their assistant. */
-export const MCP_URL = "https://www.datakart.no/api/mcp";
-
 // Plain <a> (full page load), not <Link>: the map only reads ?lat=&lon=&z=
 // when the page loads.
 const peaks = [
@@ -82,7 +80,7 @@ const faqs = [
   },
   {
     q: "Kan jeg bruke høydekartet i Claude, ChatGPT eller andre KI-assistenter?",
-    a: `Ja. Datakart har en åpen MCP-server på ${MCP_URL} med verktøyet hoyde_over_havet. Legg adressen til som connector eller MCP-server i assistenten din, så kan den slå opp høyden over havet for en adresse eller et sett med koordinater i Norge og lenke til punktet i kartet. Med verktøyet kommune_profil kan den også hente fakta om alle 357 kommuner, som folketall, boligpriser og valgresultat. Serveren er gratis og krever ingen innlogging.`,
+    a: `Ja. Datakart har en åpen MCP-server på ${MCP_URL} med verktøyet hoyde_over_havet. Legg adressen til som connector eller MCP-server i assistenten din, så kan den slå opp høyden over havet for en adresse eller et sett med koordinater i Norge og lenke til punktet i kartet. Med verktøyet kommune_profil kan den også hente fakta om alle 357 kommuner, som folketall, boligpriser og valgresultat. Serveren er gratis og krever ingen innlogging. Slik kobler du den til: https://www.datakart.no/ki`,
   },
   {
     q: "Hvordan fungerer terrengkartet?",
