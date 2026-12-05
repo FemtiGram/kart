@@ -29,6 +29,24 @@ The home and three category landing pages (`/energi`, `/natur`, `/samfunn`) are 
 
 ---
 
+## MCP server for AI assistants
+
+Datakart runs a public, read-only [MCP](https://modelcontextprotocol.io) server at `https://www.datakart.no/api/mcp`, so Claude, ChatGPT and other assistants can look up heights directly instead of only finding the page. It uses Streamable HTTP, keeps no state and needs no login.
+
+| Tool | Input | Returns |
+|------|-------|---------|
+| `hoyde_over_havet` | `lat` + `lon` (WGS84), or `adresse` (a Norwegian street address) | Metres above sea level from Kartverket's terrain model, the matched address, the data source and a link to the point on `/map` |
+
+Add it as a custom connector in claude.ai (Settings → Connectors) or ChatGPT, or in Claude Code:
+
+```bash
+claude mcp add --transport http datakart https://www.datakart.no/api/mcp
+```
+
+The code is in [src/app/api/mcp/route.ts](src/app/api/mcp/route.ts) and shares the lookup in [src/lib/hoyde.ts](src/lib/hoyde.ts) with `/map/punkt`. Tool descriptions are in English because models read them; the answers are in Norwegian like the rest of the site. See [docs/maps/hoyde.md](docs/maps/hoyde.md#mcp-server) for details.
+
+---
+
 ## Tech Stack
 
 - **Next.js 16** (Turbopack) + **React 19** + **TypeScript**
