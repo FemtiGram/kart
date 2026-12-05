@@ -55,7 +55,7 @@ The code is in [src/app/api/mcp/route.ts](src/app/api/mcp/route.ts) and shares t
 - **Motion** (motion.dev) — subtle page animations
 - **Tailwind CSS 4** + **shadcn/ui** (Base UI) — styling
 - **Lucide React** — icons
-- **Vercel** — hosting (free tier, 10-second serverless timeout)
+- **Vercel** — hosting (free tier, 10-second serverless timeout, functions in Stockholm `arn1`)
 
 ---
 

@@ -1,4 +1,5 @@
 {
+  "regions": ["arn1"],
   "functions": {
     "src/app/api/**": {
       "maxDuration": 10
