@@ -24,17 +24,23 @@ function feil(tekst: string) {
   return { content: [{ type: "text" as const, text: tekst }], isError: true };
 }
 
+// Each title goes both on the tool and in annotations.title: the MCP spec
+// moved it to the top level, but Anthropic's directory portal reads it from
+// the annotations.
+const HOYDE_TITLE = "Høyde over havet i Norge";
+const KOMMUNE_TITLE = "Fakta om en norsk kommune";
+
 const handler = createMcpHandler(
   (server) => {
     server.registerTool(
       "hoyde_over_havet",
       {
-        title: "Høyde over havet i Norge",
+        title: HOYDE_TITLE,
         description:
           "Height above sea level (metres, Norwegian 'moh.') for a point in Norway, from the terrain model of Kartverket, " +
           "the Norwegian Mapping Authority. Give either lat and lon (WGS84 decimal degrees) or a Norwegian street address. " +
           "Returns the height, the data source and a link that opens the point on datakart.no's elevation map, which also " +
-          "shows the terrain and the current weather there. Use it for questions like 'how high above sea level is <address>', " +
+          "shows the terrain and the current weather there. It answers questions like 'how high above sea level is <address>', " +
           "'hvor høyt over havet ligger …' or the height of a coordinate in Norway.",
         inputSchema: z.object({
           lat: z.number().optional().describe("Latitude, WGS84 decimal degrees, e.g. 58.9700. Use together with lon."),
@@ -53,6 +59,7 @@ const handler = createMcpHandler(
           kart: z.string().describe("Link to the point on datakart.no's elevation map"),
         }),
         annotations: {
+          title: HOYDE_TITLE,
           readOnlyHint: true,
           destructiveHint: false,
           idempotentHint: true,
@@ -120,17 +127,17 @@ const handler = createMcpHandler(
     server.registerTool(
       "kommune_profil",
       {
-        title: "Fakta om en norsk kommune",
+        title: KOMMUNE_TITLE,
         description:
           "Key facts about one of Norway's 357 municipalities (kommuner), from the Stedsprofil pages on datakart.no: " +
           "population (SSB, 1 January, with national rank), area, county (fylke), median household income after tax, " +
           "detached-house price per m², municipal fees and property tax, GP (fastlege) capacity, the largest party in the " +
           "latest parliamentary and municipal elections, a three-sentence summary, and a link to the full profile. " +
           "Give a kommune name (Norwegian, Sami or Kven names all work, accents optional) or its 4-digit kommunenummer. " +
-          "Use it for questions like 'hvor mange bor i <kommune>', '<kommune> innbyggere', 'hvilket fylke ligger …' " +
+          "It answers questions like 'hvor mange bor i <kommune>', '<kommune> innbyggere', 'hvilket fylke ligger …' " +
           "or what a place is like. Towns and villages that are not kommuner (Geilo, Sandvika) are not found; use the " +
           "kommune they lie in. Two kommuner are named Herøy and two Våler: then the tool lists both with their fylke " +
-          "and kommunenummer instead of guessing, so call it again with the number.",
+          "and kommunenummer instead of guessing; the kommunenummer then identifies one of them.",
         inputSchema: z.object({
           kommune: z
             .string()
@@ -186,6 +193,7 @@ const handler = createMcpHandler(
           lenke: z.string().describe("Link to the full Stedsprofil page on datakart.no"),
         }),
         annotations: {
+          title: KOMMUNE_TITLE,
           readOnlyHint: true,
           destructiveHint: false,
           idempotentHint: true,
@@ -213,12 +221,11 @@ const handler = createMcpHandler(
   {
     serverInfo: { name: "datakart", version: "1.1.0" },
     instructions:
-      "Datakart (datakart.no) shows Norwegian open public data on maps. Use hoyde_over_havet for the height above sea level " +
-      "of an address or coordinate in Norway; the result links to the point on the elevation map, share it when the user " +
-      "would want to see the place, the terrain or the weather. Use kommune_profil for facts about a Norwegian kommune " +
-      "(population, county, income, house prices, fees, GPs, elections); the result links to the kommune's full profile " +
-      "page. If kommune_profil lists several kommuner with the same name, do not pick one yourself unless the conversation " +
-      "makes it clear: ask the user, then call again with the kommunenummer.",
+      "Datakart (datakart.no) shows Norwegian open public data on maps. hoyde_over_havet gives the height above sea " +
+      "level of an address or coordinate in Norway, with a link to the point on the elevation map (terrain and weather). " +
+      "kommune_profil gives facts about a Norwegian kommune (population, county, income, house prices, fees, GPs, " +
+      "elections), with a link to the kommune's full profile page. For a name several kommuner share, kommune_profil " +
+      "returns the candidates with their kommunenummer instead of choosing one.",
   },
 );
 
