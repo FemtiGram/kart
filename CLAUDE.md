@@ -60,7 +60,7 @@ src/app/
     inflation/route.ts  — SSB KPI + KPI-JAE + Norges Bank rate + Eurostat HICP
     sok/route.ts        — Geonorge adresser proxy (free-text + punktsok), 1h edge cache + SWR
     eiendom/route.ts    — Kartverket åpent eiendoms-API proxy (parcel polygons at a point), 1h edge cache + SWR
-    mcp/route.ts        — Public read-only MCP server (mcp-handler 2, stateless Streamable HTTP, no auth) at https://www.datakart.no/api/mcp. One tool, `hoyde_over_havet` (lat/lon or a Norwegian address → moh., source, link to /map). Tool descriptions in English (read by models), answers in Norwegian. Named in the /map FAQ so people can add it to Claude/ChatGPT as a connector
+    mcp/route.ts        — Public read-only MCP server (mcp-handler 2, stateless Streamable HTTP, no auth) at https://www.datakart.no/api/mcp. Two tools: `hoyde_over_havet` (lat/lon or a Norwegian address → moh., source, link to /map) and `kommune_profil` (kommune name — Sami/Kven too — or kommunenummer → Stedsprofil key facts + link; ambiguous names like Herøy/Våler return the candidates, never a guess; reads kommune-profiles.json, which nft traces into the function). Tool descriptions in English (read by models), answers in Norwegian, errors as `isError` results. Named in the /map FAQ so people can add it to Claude/ChatGPT as a connector. Details and curl tests: docs/mcp.md
 
 src/components/
   navbar.tsx            — Shared nav with grouped dropdowns (Energi/Natur/Samfunn) + mobile sheet
@@ -106,14 +106,16 @@ src/lib/
   safe-fly.ts           — safeFlyTo / safeFlyToBounds: crash-proof wrappers around Leaflet's flyTo/flyToBounds (see "Shared map hooks")
   use-initial-position.ts — Reads ?lat=&lon=&z= on mount and fires a callback (deep linking from Stedsprofil to maps)
   kommune-profiles.ts   — Reads public/data/kommune-profiles.json, exports getProfileBySlug / getAllKommuner / getTotals. Module-level cache is **mtime-invalidated** — re-stats the file on each load and reloads when the JSON's mtime changes, so rebuilding profiles via `build-kommune-profiles.mjs` in a running dev server is picked up automatically.
-  kommune-slug.ts       — Pure function that mirrors the build-time slugify logic (knr-name) for client-side URL construction
+  kommune-slug.ts       — Pure function that mirrors the build-time slugify logic (knr-name) for client-side URL construction, plus `normalizeKommuneNavn()` (lowercase + Norwegian/Sami diacritics) shared by the /kommune search, the landing-page search and the MCP lookup
+  kommune-fakta.ts      — Server-only. `finnKommune()` (knr / exact name or any part of a bilingual name / name + fylke / substring; returns all candidates for shared names) and the Stedsprofil facts + Norwegian text for the MCP tool `kommune_profil`
+  nb.ts                 — `nb()` nb-NO thousands formatter, re-exported by home-facts.ts; import it from here in server code that shouldn't pull in home-facts' st-2025.json
   health-summary.ts     — Shared `synthesizeHealth()` helper used on /helse and Stedsprofil — turns 3 fastlege metrics into a plain-Norwegian one-line sentence with good/mixed/bad/neutral tone
   utm.ts                — UTM zone 33N → WGS84 conversion (for NVE ArcGIS data)
   hoyde.ts              — Server-side Kartverket høyde-API + Geonorge address lookup for /map/punkt and /api/mcp (`hentHoyde` throws on outage, returns `moh: null` for "no data"; 30-day fetch cache), plus `parsePunkt` / `punktSti` / `formatDatakilde` shared with the map
   parse-coordinates.ts  — Parses pasted coordinates (decimal, decimal comma, Apple Maps °N/°E, Google DMS, Garmin decimal minutes) + isWithinNorway(); used by /map search
   party-colors.ts       — Norwegian party colors (saturated fills + WCAG-AA-compliant text variants) + `partyShort()` display names, incl. historical NKP / FELLES for the 1945– timeline; used by /valg and Stedsprofil Politikk section
   utils.ts              — cn() helper
-  home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties) + `nb()` nb-NO thousands formatter
+  home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties); re-exports `nb()` from nb.ts
   valg-historikk.ts     — Server-only. Per-election summary of historikk.json (largest party nationally, top 3 by kommuner won, kommune count) for the crawlable table on /valg
 
 scripts/
@@ -409,7 +411,7 @@ Every new page MUST be rigged for Google Search and AI search (ChatGPT, Perplexi
 - Canonical URLs site-wide via `alternates.canonical` (resolves against `metadataBase`)
 - Google Analytics (G-T8XDP59WNK, property 531544346) — dedicated property for datakart.no. The tag only renders when `VERCEL_ENV === "production"` (layout.tsx), so localhost and Vercel previews don't pollute the data
 - Google Search Console — site verified, sitemap submitted
-- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup directly instead of only finding the page. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
+- **MCP server** at `/api/mcp` (see api/ above) — lets Claude, ChatGPT and other assistants call the elevation lookup and the kommune facts directly instead of only finding the pages. Can be submitted to Anthropic's Connectors Directory (claude.ai/directory/manage → MCP connector) once it has run in production for a while
 - **FAQ accordions need `hiddenUntilFound`** on `<Accordion>` — Base UI renders closed panels empty otherwise, so the answers were only in the JSON-LD, not the HTML. /map has it; the other FAQ pages (valg, vern, lonn, …) don't yet
 
 ### AI search optimization:

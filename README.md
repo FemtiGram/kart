@@ -31,11 +31,12 @@ The home and three category landing pages (`/energi`, `/natur`, `/samfunn`) are 
 
 ## MCP server for AI assistants
 
-Datakart runs a public, read-only [MCP](https://modelcontextprotocol.io) server at `https://www.datakart.no/api/mcp`, so Claude, ChatGPT and other assistants can look up heights directly instead of only finding the page. It uses Streamable HTTP, keeps no state and needs no login.
+Datakart runs a public, read-only [MCP](https://modelcontextprotocol.io) server at `https://www.datakart.no/api/mcp`, so Claude, ChatGPT and other assistants can look up heights and kommune facts directly instead of only finding the pages. It uses Streamable HTTP, keeps no state and needs no login.
 
 | Tool | Input | Returns |
 |------|-------|---------|
 | `hoyde_over_havet` | `lat` + `lon` (WGS84), or `adresse` (a Norwegian street address) | Metres above sea level from Kartverket's terrain model, the matched address, the data source and a link to the point on `/map` |
+| `kommune_profil` | `kommune`: a name (Sami and Kven names too, accents optional) or a kommunenummer | Population with year and rank, fylke, area, median income, enebolig kr/m², municipal fees, property tax, fastlege capacity, the largest party in the latest elections, the three-sentence summary and a link to the Stedsprofil. Names two kommuner share (Herøy, Våler) return both instead of a guess |
 
 Add it as a custom connector in claude.ai (Settings → Connectors) or ChatGPT, or in Claude Code:
 
@@ -43,7 +44,7 @@ Add it as a custom connector in claude.ai (Settings → Connectors) or ChatGPT, 
 claude mcp add --transport http datakart https://www.datakart.no/api/mcp
 ```
 
-The code is in [src/app/api/mcp/route.ts](src/app/api/mcp/route.ts) and shares the lookup in [src/lib/hoyde.ts](src/lib/hoyde.ts) with `/map/punkt`. Tool descriptions are in English because models read them; the answers are in Norwegian like the rest of the site. See [docs/maps/hoyde.md](docs/maps/hoyde.md#mcp-server) for details.
+The code is in [src/app/api/mcp/route.ts](src/app/api/mcp/route.ts). `hoyde_over_havet` shares its lookup in [src/lib/hoyde.ts](src/lib/hoyde.ts) with `/map/punkt`; `kommune_profil` reads the same build-time `kommune-profiles.json` as the Stedsprofil pages, through [src/lib/kommune-fakta.ts](src/lib/kommune-fakta.ts). Tool descriptions are in English because models read them; the answers are in Norwegian like the rest of the site. See [docs/mcp.md](docs/mcp.md) for inputs, outputs, errors and curl tests.
 
 ---
 

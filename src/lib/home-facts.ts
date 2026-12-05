@@ -10,8 +10,7 @@ import { getAllKommuner } from "@/lib/kommune-profiles";
  * client components.
  */
 
-/** 1912 → "1 912" (no-break space, nb-NO style). */
-export const nb = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+export { nb } from "@/lib/nb";
 
 const SHORT_PARTY: Record<string, string> = {
   A: "Ap", FRP: "Frp", SP: "Sp", H: "Høyre", SV: "SV", RØDT: "Rødt", V: "Venstre", KRF: "KrF", MDG: "MDG", Andre: "Andre lister",
