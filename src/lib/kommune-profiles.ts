@@ -280,7 +280,19 @@ export interface KommuneProfile {
   /** Simplified outline as [lat, lon] rings — Leaflet Polygon format. */
   outline: Array<Array<[number, number]>>;
   population: number | null;
+  /** SSB 06944: median household income after tax (year in totals.inntektYears.husholdning). */
   income: number | null;
+  /** SSB 14780: median wage income, residents 17+ with wages. Missing in files built before Dec 2026. */
+  lonn?: {
+    median: number;
+    prev: number | null;
+    menn: number | null;
+    kvinner: number | null;
+    /** Residents behind the median — small numbers make the yearly change noisy. */
+    personer: number | null;
+  } | null;
+  /** SSB 12852: median monthly wage (full-time equivalent) for people who live here vs jobs located here. */
+  manedslonn?: { bor: number | null; jobb: number | null } | null;
   bolig: Record<string, BoligEntry>;
   affordability: number | null;
   /** Finn.no hierarchical location code (e.g. `1.20012.20195`). Null for
@@ -301,6 +313,7 @@ export interface KommuneProfile {
   ranks: {
     population: number | null;
     income: number | null;
+    lonn?: number | null;
     bolig: number | null;
     /** Enebolig-first bolig rank (01 → 02 → 03), used by the snapshot
      *  generator so price + rank labels stay consistent. */
@@ -348,6 +361,10 @@ interface ProfilesFile {
     /** SSB counts population per 1 January of this year. Missing in files built before Oct 2026. */
     populationYear?: number | null;
     incomeTotal: number;
+    lonnTotal?: number;
+    /** Data year per income figure (released in different months). Missing in files built before Dec 2026. */
+    inntektYears?: { husholdning: number; lonn: number; lonnPrev: number | null; manedslonn: number } | null;
+    inntektNational?: { lonn: number | null; husholdning: number | null } | null;
     boligTotal: number;
     grunnskolepoengTotal: number;
   };

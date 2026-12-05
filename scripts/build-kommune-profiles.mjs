@@ -1,7 +1,8 @@
 // Builds a per-kommune profile JSON by combining:
 //   - kommuner.geojson (boundary polygons)
 //   - SSB 07459 (population)
-//   - SSB InntektStruk13 (median household income)
+//   - public/data/inntekt.json (household income 06944, wages 14780 + 12852;
+//     written by fetch-inntekt.mjs, which must run first)
 //   - SSB 06035 + 14545 (housing prices per dwelling type; 06035 ≤2024, 14545 2025–)
 //   - SSB 08936 (protected areas)
 //   - SSB 14674 (eiendomsskatt per kommune)
@@ -29,6 +30,7 @@ const HEALTH_PATH = join(ROOT, "public", "data", "health.json");
 const FINN_LOCATIONS_PATH = join(ROOT, "public", "data", "finn-locations.json");
 const VALG_ST_PATH = join(ROOT, "public", "data", "valg", "st-2025.json");
 const VALG_KO_PATH = join(ROOT, "public", "data", "valg", "ko-2023.json");
+const INNTEKT_PATH = join(ROOT, "public", "data", "inntekt.json");
 const OUT_PATH = join(ROOT, "public", "data", "kommune-profiles.json");
 const FASTLEGE_OUT_PATH = join(ROOT, "public", "data", "fastlege.json");
 const KOSTNADER_OUT_PATH = join(ROOT, "public", "data", "kostnader.json");
@@ -238,35 +240,14 @@ async function fetchPopulation() {
   return out;
 }
 
-async function fetchIncome() {
-  console.log("  Fetching SSB InntektStruk13 (income)...");
-  const res = await fetch(
-    "https://data.ssb.no/api/v0/no/table/InntektStruk13",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: [
-          { code: "Region", selection: { filter: "all", values: ["*"] } },
-          { code: "HusholdType", selection: { filter: "item", values: ["0000"] } },
-          { code: "ContentsCode", selection: { filter: "item", values: ["InntSkatt"] } },
-          { code: "Tid", selection: { filter: "item", values: ["2024"] } },
-        ],
-        response: { format: "json-stat2" },
-      }),
-    }
-  );
-  if (!res.ok) throw new Error(`SSB InntektStruk13: HTTP ${res.status}`);
-  const data = await res.json();
-  const regionIndex = data.dimension.Region.category.index;
-  const values = data.value;
-  const out = {};
-  for (const [code, idx] of Object.entries(regionIndex)) {
-    if (/^\d{4}$/.test(code) && values[idx] != null) {
-      out[code] = values[idx];
-    }
+// Income and wages come pre-built from fetch-inntekt.mjs (also the data
+// behind /lonn), so the map and Stedsprofil always show the same year.
+function readInntekt() {
+  if (!existsSync(INNTEKT_PATH)) {
+    console.warn("  ⚠ inntekt.json missing — run scripts/fetch-inntekt.mjs first. Income left empty.");
+    return null;
   }
-  return out;
+  return JSON.parse(readFileSync(INNTEKT_PATH, "utf8"));
 }
 
 async function fetchProtectedAreas() {
@@ -1147,15 +1128,22 @@ async function main() {
     ? JSON.parse(readFileSync(VALG_KO_PATH, "utf8"))
     : null;
 
+  const inntekt = readInntekt();
+  const inntektByKnr = inntekt?.kommuner ?? {};
+  const income = Object.fromEntries(
+    Object.entries(inntektByKnr)
+      .filter(([, k]) => k.husholdning != null)
+      .map(([knr, k]) => [knr, k.husholdning])
+  );
+
   console.log(`  Loaded ${geo.features.length} kommuner, ${stations.length} stations, ${cabins.length} cabins, ${reservoirs.length} reservoirs, ${schools.length} schools, ${kindergartens.length} barnehager, ${Object.keys(finnLocations).length} Finn codes, ${healthSykehus.length} sykehus, ${healthLegevakt.length} legevakt, ${healthPrivat.length} klinikker${valgSt ? `, ${Object.keys(valgSt.data).length} valg-st` : ""}${valgKo ? `, ${Object.keys(valgKo.data).length} valg-ko` : ""}`);
 
   // Fetch external data in parallel
-  let population, income, bolig, protectedAreas, plants, fastlege, eiendomsskatt, gebyrer;
+  let population, bolig, protectedAreas, plants, fastlege, eiendomsskatt, gebyrer;
   let eierstatus, utdanning, boligtyper, nasjonaleProver;
   try {
     [
       population,
-      income,
       bolig,
       protectedAreas,
       plants,
@@ -1168,7 +1156,6 @@ async function main() {
       nasjonaleProver,
     ] = await Promise.all([
       fetchPopulation(),
-      fetchIncome(),
       fetchBolig(),
       fetchProtectedAreas(),
       fetchEnergyPlants(),
@@ -1340,6 +1327,20 @@ async function main() {
       outline,
       population: population[knr] ?? null,
       income: incomeValue,
+      // Wage income per person (SSB 14780, residents 17+ with wages) and
+      // median monthly wage where people live vs work (SSB 12852).
+      lonn: inntektByKnr[knr]?.lonn != null
+        ? {
+            median: inntektByKnr[knr].lonn,
+            prev: inntektByKnr[knr].lonnPrev ?? null,
+            menn: inntektByKnr[knr].lonnMenn ?? null,
+            kvinner: inntektByKnr[knr].lonnKvinner ?? null,
+            personer: inntektByKnr[knr].lonnPersoner ?? null,
+          }
+        : null,
+      manedslonn: inntektByKnr[knr]?.manedBor != null || inntektByKnr[knr]?.manedJobb != null
+        ? { bor: inntektByKnr[knr].manedBor ?? null, jobb: inntektByKnr[knr].manedJobb ?? null }
+        : null,
       bolig: boligByType,
       affordability,
       finnLocationCode: finnLocations[knr] ?? null,
@@ -1612,6 +1613,7 @@ async function main() {
   // Compute rankings
   const popRanks = rankBy(profiles, (p) => p.population);
   const incomeRanks = rankBy(profiles, (p) => p.income);
+  const lonnRanks = rankBy(profiles, (p) => p.lonn?.median);
   const boligRanks = rankBy(
     profiles,
     (p) => p.bolig?.["03"]?.price ?? p.bolig?.["02"]?.price ?? p.bolig?.["01"]?.price
@@ -1667,6 +1669,7 @@ async function main() {
     profile.ranks = {
       population: popRanks.ranks[knr] ?? null,
       income: incomeRanks.ranks[knr] ?? null,
+      lonn: lonnRanks.ranks[knr] ?? null,
       bolig: boligRanks.ranks[knr] ?? null,
       boligEnebolig: eneboligRanks.ranks[knr] ?? null,
       verne: verneRanks.ranks[knr] ?? null,
@@ -1797,6 +1800,20 @@ async function main() {
       popTotal: popRanks.total,
       populationYear,
       incomeTotal: incomeRanks.total,
+      lonnTotal: lonnRanks.total,
+      // Data year per income figure, from inntekt.json (household income,
+      // wages and monthly wages are released in different months).
+      inntektYears: inntekt
+        ? {
+            husholdning: inntekt.husholdning.year,
+            lonn: inntekt.lonn.year,
+            lonnPrev: inntekt.lonn.prevYear,
+            manedslonn: inntekt.manedslonn.year,
+          }
+        : null,
+      inntektNational: inntekt
+        ? { lonn: inntekt.national.lonn ?? null, husholdning: inntekt.national.husholdning ?? null }
+        : null,
       boligTotal: boligRanks.total,
       grunnskolepoengTotal: grunnskolepoengRanks.total,
     },

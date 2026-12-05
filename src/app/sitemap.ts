@@ -15,7 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/map", priority: 0.9, changeFrequency: "monthly" as const },
     { path: "/hytter", priority: 0.7, changeFrequency: "monthly" as const },
     { path: "/vern", priority: 0.7, changeFrequency: "monthly" as const },
-    { path: "/lonn", priority: 0.7, changeFrequency: "yearly" as const },
+    { path: "/lonn", priority: 0.8, changeFrequency: "monthly" as const },
     { path: "/bolig", priority: 0.8, changeFrequency: "yearly" as const },
     { path: "/bolig/utvikling", priority: 0.7, changeFrequency: "yearly" as const },
     { path: "/prisvekst", priority: 0.8, changeFrequency: "monthly" as const },

@@ -1,10 +1,14 @@
 import { ImageResponse } from "next/og";
+import { getInntektFacts } from "@/lib/inntekt-facts";
+import { formatKr } from "@/lib/inntekt";
 
 export const alt = "Inntektskart — Datakart";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 export default function OgImage() {
+  const { data } = getInntektFacts();
+  const lonn = data.national.lonn;
   return new ImageResponse(
     (
       <div
@@ -26,7 +30,9 @@ export default function OgImage() {
           Inntektskart
         </span>
         <p style={{ fontSize: 28, color: "rgba(255,255,255,0.7)", marginTop: 16 }}>
-          Utforsk median inntekt etter skatt i alle norske kommuner
+          {lonn != null
+            ? `Median lønn i Norge ${data.lonn.year}: ${formatKr(lonn)}. Se tallene for alle kommuner.`
+            : "Lønn og inntekt i alle norske kommuner"}
         </p>
         <div
           style={{
@@ -35,7 +41,7 @@ export default function OgImage() {
             marginTop: 40,
           }}
         >
-          {["Kommunedata", "SSB-statistikk", "Rangering", "Choropleth"].map((label) => (
+          {[`Lønn ${data.lonn.year}`, `Husholdning ${data.husholdning.year}`, "Bor vs. jobber", "SSB"].map((label) => (
             <div
               key={label}
               style={{
