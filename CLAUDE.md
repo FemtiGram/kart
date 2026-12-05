@@ -22,7 +22,7 @@ A portfolio project showcasing Norwegian open geodata on interactive maps. Built
 src/app/
   page.tsx              — Landing page: photo hero (Lofoten banner, "Datakart" as H1, kommune search), then stacked section headings (eyebrow above one bold sentence, left-aligned with the cards), "Mest populært" image cards (Høydekart first, then Boligpriser, Stedsprofil, Valgkart — build-time art + one real fact each; no Energikart, the Energi theme card already leads there) and the three category cards (build-time art too, one texture each: schools/barnehager dots / charging-capacity hexagons / verne + hytter). Every number on the data cards comes from `src/lib/home-facts.ts` — never type a count into them (the two counts in "Om prosjektet" are still hand-typed and due for their own pass). A gradient/promise-headline hero was tried in Oct 2026 and reverted: a dark hero needs the whole page to follow, and the off-white sections below didn't
   not-found.tsx         — 404 page (Norwegian)
-  lading/page.tsx       — Charging stations map
+  lading/page.tsx       — Charging stations map («Ladekart Norge»). Intro + FAQ below the map; every number in them (and the description) is counted from stations.json at build time via charging-facts.ts — never type a count
   hytter/page.tsx       — Tourist cabins map
   lonn/page.tsx         — "Inntektskart": income choropleth with three datasets (lønn per person / husholdning etter skatt / månedslønn bor vs. jobber). Below the map a server-rendered "Hva tjener folk i Norge?" block (national figures, top/bottom 10, the 10 largest kommuner, bor-vs-jobber examples), Dataset + FAQPage JSON-LD. Every figure and year comes from inntekt.json via src/lib/inntekt-facts.ts. Traffic spikes the day Skatteetaten publishes the tax lists (early December)
   vern/page.tsx         — Protected areas choropleth
@@ -33,7 +33,7 @@ src/app/
   natur/page.tsx        — Category landing for Natur (hub for /map, /hytter, /vern)
   samfunn/page.tsx      — Category landing for Samfunn (hub for Stedsprofil, /bolig, /lonn, /helse, /skoler, /kostnader, /valg, /prisvekst)
   energikart/page.tsx   — Energy (wind + hydro) map with the build-out "Tidslinje" (see energy-timeline.tsx). Renamed from /energi in May 2026; conditional 301 in next.config.ts preserves Stedsprofil deep links (?lat=&lon=&z=)
-  magasin/page.tsx      — Reservoir monitor map
+  magasin/page.tsx      — Reservoir monitor map («Fyllingsgrad i vannmagasinene nå»). ISR (`revalidate = 3600`): server-renders NVE's latest week below the map — national fill level, change since last week, NVE's median for the week, table per prisområde NO1–NO5. Reservoir count + volume read from reservoirs.json (traced into the ISR function). NVE down → a sentence without the number, never a failed build
   prisvekst/page.tsx    — Inflation dashboard (KPI, categories, trends)
   vindkraft/page.tsx    — Wind power plants map (unlisted deep link, not in nav/sitemap; `robots: noindex` with a self-canonical)
   kommune/page.tsx      — Kommuner index (searchable list grouped by fylke, keyboard nav)
@@ -53,7 +53,7 @@ src/app/
     weather/route.ts    — MET.no proxy (30min cache). Optional `altitude` (whole metres) → MET corrects temperature for real terrain height; lat/lon rounded to 4 decimals
     wind-power/route.ts — NVE wind power proxy (1h cache)
     energy/route.ts     — NVE wind + hydro proxy (1h cache)
-    reservoirs/route.ts — NVE reservoir polygons (1h cache)
+    reservoirs/route.ts — National fill level for the map's corner (NVE latest week via reservoir-fill.ts, 1h fetch cache). Polygons are static (reservoirs.json)
     charging-status/route.ts — Enova real-time WebSocket token (requires ENOVA_RT_API_KEY)
     hydro-station/route.ts — NVE HydAPI live river data (requires API key)
     inflation/route.ts  — SSB KPI + KPI-JAE + Norges Bank rate + Eurostat HICP
@@ -117,6 +117,8 @@ src/lib/
   utils.ts              — cn() helper
   inntekt.ts            — Client-safe types for inntekt.json + `yoyPct` / `formatKr` / `formatPct`
   inntekt-facts.ts      — Server-only. Reads inntekt.json (mtime-cached) and joins kommune-profiles for names/slugs: national figures, top/bottom 10 by wage, largest kommuner, bor-vs-jobber extremes, Oslo ranks — feeds /lonn's server section, metadata, FAQ and OG image
+  reservoir-fill.ts     — NVE magasinstatistikk: `fetchLatestFill()` (HentOffentligDataSisteUke, ~2.5 KB, national + NO1–NO5, + weekly median from HentOffentligDataMinMaxMedian). Throws on upstream failure; shared by /magasin and /api/reservoirs. Never use the ~5 MB HentOffentligData history endpoint (over Next's 2 MB fetch cache)
+  charging-facts.ts     — Server-only. /lading counts from stations.json (stations, points, ≥50/≥150 kW, top fylker/operators, connector totals, parking and 24h shares)
   home-facts.ts         — Server-only. Landing-page numbers derived from kommune-profiles.json + valg/st-2025.json (kommuner, enebolig price extremes for the latest SSB year, population extremes, top-3 winning parties); re-exports `nb()` from nb.ts
   valg-historikk.ts     — Server-only. Per-election summary of historikk.json (largest party nationally, top 3 by kommuner won, kommune count) for the crawlable table on /valg
 
