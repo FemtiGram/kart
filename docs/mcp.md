@@ -60,7 +60,7 @@ It never guesses. Herøy (1515, 1818), Våler (3114, 3419) or a partial name wit
 | `sammendrag` | The three snapshot sentences from `scripts/generate-snapshot.mjs` (rules, no LLM) |
 | `lenke` | `https://www.datakart.no/kommune/<slug>` |
 
-**"Andre" is not a party.** Valgdirektoratet reports small parties and local lists together as "Andre". In Alta and Kautokeino (Stortingsvalg 2025) and 28 kommuner (Kommunestyrevalg 2023) that group is larger than any party. The tool names the largest real party and puts the group's total in `andreProsent` ("mindre partier og lister fikk til sammen 22,2 %"). The Stedsprofil page still shows "Andre" as the winner.
+**"Andre" is not a party.** Valgdirektoratet reports small parties and local lists together as "Andre". In Alta and Kautokeino (Stortingsvalg 2025) and 28 kommuner (Kommunestyrevalg 2023) that group is larger than any party. The tool names the largest real party and puts the group's total in `andreProsent` ("mindre partier og lister fikk til sammen 22,2 %"). The rule lives in `storstParti()` in [src/lib/storst-parti.ts](../src/lib/storst-parti.ts), which the Stedsprofil Politikk cards and their JSON-LD use too.
 
 **No outlines, markers or school lists:** the answer stays around 1 KB of text.
 

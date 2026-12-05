@@ -1,6 +1,7 @@
 import { nb } from "@/lib/nb";
 import { getAllKommuner, getProfileByKnr, getTotals, type KommuneProfile } from "@/lib/kommune-profiles";
 import { normalizeKommuneNavn } from "@/lib/kommune-slug";
+import { storstParti } from "@/lib/storst-parti";
 
 /**
  * Kommune lookup + key facts for the MCP tool `kommune_profil`. Server-only
@@ -127,23 +128,15 @@ export interface KommuneFakta {
 
 const en = (n: number) => Math.round(n * 10) / 10;
 
-/**
- * Largest party in the kommune. Valgdirektoratet lumps the small parties and
- * local lists together as "Andre", and in some kommuner that bucket beats every
- * real party (Kautokeino, Alta; 28 kommunestyrevalg in 2023). A bucket is not a
- * winner, so name the largest real party and give the bucket's total beside it.
- */
+/** Largest real party, never the "Andre" group (see storst-parti.ts). */
 function vinner(valg: NonNullable<KommuneProfile["politikk"]>["stortingsvalg"]): ValgVinner | null {
-  if (!valg) return null;
-  const sortert = [...valg.partier].sort((a, b) => b.prosent - a.prosent);
-  const storst = sortert.find((p) => p.kode !== "Andre");
-  if (!storst) return null;
-  const andre = sortert.find((p) => p.kode === "Andre");
+  const storst = valg ? storstParti(valg.partier) : null;
+  if (!valg || !storst) return null;
   return {
     aar: valg.år,
-    parti: storst.navn,
-    prosent: en(storst.prosent),
-    andreProsent: andre && andre.prosent > storst.prosent ? en(andre.prosent) : null,
+    parti: storst.parti.navn,
+    prosent: en(storst.parti.prosent),
+    andreProsent: storst.andre ? en(storst.andre.prosent) : null,
   };
 }
 
